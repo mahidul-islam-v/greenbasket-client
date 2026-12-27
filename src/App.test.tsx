@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { App, readBasket, summarizeBasket, updateBasket } from './App';
+import { App, readBasket, reconcileBasket, summarizeBasket, updateBasket } from './App';
 import { moveSlide, slides } from './components/Hero';
-import { price, productsInCategory } from './components/ProductCard';
+import { FeaturedProducts } from './components/FeaturedProducts';
+import { price, previewProducts } from './lib/catalogue';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
@@ -27,7 +28,7 @@ function renderPage(path: string) {
 }
 
 describe('market preview', () => {
-  it('renders featured collections, a working shop anchor and an empty guest basket', () => {
+  it('renders homepage sections, native catalogue loading and an empty guest basket', () => {
     const html = renderPage('/');
     expect(html).toContain('Fresh food.');
     expect(html).toContain('Good mood.');
@@ -38,8 +39,12 @@ describe('market preview', () => {
     expect(html).toContain('href="/#shop"');
     expect(html).toContain('id="shop"');
     expect(html).toContain('aria-label="Basket, 0 items"');
-    expect(html).toContain('Add Sweet Strawberries to basket');
-    expect(html).toContain('৳290');
+    expect(html).toContain('aria-label="Loading categories"');
+    expect(html).toContain('aria-label="Loading products"');
+    expect(html).toContain('aria-label="Loading offers"');
+    expect(html).toContain('Why GreenBasket');
+    expect(html).toContain('How it works');
+    expect(html).toContain('href="/?category=vegetables#shop"');
   });
 
   it('wraps the three featured slides in both directions', () => {
@@ -49,13 +54,28 @@ describe('market preview', () => {
     expect(moveSlide(0, 1)).toBe(1);
   });
 
-  it('filters the catalog by category', () => {
-    expect(productsInCategory('All')).toHaveLength(4);
-    expect(productsInCategory('Fruit').map(({ id }) => id)).toEqual(['avocado', 'strawberries']);
-    expect(productsInCategory('Vegetables').map(({ id }) => id)).toEqual(['broccoli']);
-    expect(productsInCategory('Bakery').map(({ id }) => id)).toEqual(['sourdough']);
-  });
 
+  it('keeps filtered results truthful when offers fail or are still loading', () => {
+    function renderResults(status: 'error' | 'loading' | 'ready', items: typeof previewProducts = []) {
+      return renderToStaticMarkup(
+        <MemoryRouter>
+          <FeaturedProducts items={items} status="ready" category="Fruits" selected={null} counts={new Map()}
+            categoryLabels={new Map()} onAdd={() => {}} retry={() => {}} relatedOffers={{ status, retry: () => {} }} />
+        </MemoryRouter>,
+      );
+    }
+
+    const failed = renderResults('error');
+    expect(failed).toContain('Offers for these results couldn’t load.');
+    expect(failed).toContain('Try again');
+    expect(failed).not.toContain('0 products');
+    expect(failed).not.toContain('There are no featured products or offers');
+    expect(renderResults('loading')).toContain('Loading products');
+    const partial = renderResults('error', previewProducts.slice(0, 1));
+    expect(partial).toContain('Hass Avocados');
+    expect(partial).not.toContain('1 product');
+    expect(renderResults('ready')).toContain('There are no featured products or offers');
+  });
   it('renders login and password recovery actions', () => {
     const html = renderPage('/login');
     expect(html).toContain('>Log in</h1>');
@@ -81,20 +101,30 @@ describe('market preview', () => {
 });
 
 describe('guest basket', () => {
-  it('combines quantities, totals in BDT and removes empty lines', () => {
+  const [avocado, strawberries] = previewProducts;
+
+  it('combines dynamic quantities at the advertised price and removes empty lines', () => {
     const original = {};
-    const one = updateBasket(original, 'avocado', 1);
-    const two = updateBasket(one, 'avocado', 1);
-    const basket = updateBasket(two, 'strawberries', 1);
+    const one = updateBasket(original, avocado, 1);
+    const two = updateBasket(one, avocado, 1);
+    const basket = updateBasket(two, strawberries, 1);
     expect(original).toEqual({});
-    expect(summarizeBasket(basket)).toMatchObject({ count: 3, subtotal: 930 });
-    expect(price(summarizeBasket(basket).subtotal)).toBe('৳930');
-    expect(updateBasket(basket, 'strawberries', -1)).toEqual({ avocado: 2 });
-    expect(updateBasket(basket, 'unknown', 1)).toBe(basket);
+    expect(summarizeBasket(basket)).toMatchObject({ count: 3, subtotal: 870 });
+    expect(price(summarizeBasket(basket).subtotal)).toBe('৳870');
+    expect(updateBasket(basket, strawberries, -1)).toEqual(two);
+    expect(updateBasket(basket, { ...avocado, stock: 2 }, 1)).toBe(basket);
   });
 
-  it('restores saved quantities and safely skips stale or invalid entries', () => {
-    expect(readBasket('{"avocado":2,"strawberries":-1,"broccoli":1.5,"sourdough":"2","unknown":1}')).toEqual({ avocado: 2 });
+  it('restores new basket snapshots and migrates valid legacy quantities from catalogue data', () => {
+    const older = readBasket('{"avocado":2,"strawberries":-1,"broccoli":1.5,"sourdough":"2","unknown":1}');
+    expect(older).toEqual({ avocado: 2 });
+    expect(summarizeBasket(older).count).toBe(0);
+    const restored = reconcileBasket(older, [avocado]);
+    expect(summarizeBasket(restored)).toMatchObject({ count: 2, subtotal: 640 });
+    expect(readBasket(JSON.stringify(restored))).toEqual(restored);
+    expect(reconcileBasket(restored, [{ ...avocado, salePrice: 300 }])).toMatchObject({
+      avocado: { product: { salePrice: 300 }, count: 2 },
+    });
     expect(readBasket('malformed')).toEqual({});
     expect(readBasket(null)).toEqual({});
   });

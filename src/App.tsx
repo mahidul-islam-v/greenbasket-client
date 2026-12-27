@@ -1,51 +1,74 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowRight, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
-import { price, productPhoto, products } from './components/ProductCard';
+import { imageAt, isProduct, price, productPrice, shopLink, type Product } from './lib/catalogue';
 
-type Basket = Record<string, number>;
+type BasketLine = { product: Product; count: number };
+type Basket = Record<string, BasketLine | number>;
 const storageKey = 'greenbasket-basket-v1';
+const legacyIds = new Set(['avocado', 'strawberries', 'broccoli', 'sourdough']);
+const homepageSections = new Set(['shop', 'categories', 'offers', 'benefits', 'how-it-works']);
 
 export type BasketContext = {
-  basket: Basket;
-  adjustBasket: (id: string, difference: -1 | 1) => void;
+  counts: ReadonlyMap<string, number>;
+  adjustBasket: (product: Product, difference: -1 | 1) => void;
+  refreshBasket: (products: Product[]) => void;
 };
 
-export function updateBasket(basket: Basket, id: string, difference: -1 | 1): Basket {
-  if (!products.some((product) => product.id === id)) return basket;
+function countOf(line: BasketLine | number | undefined) {
+  return typeof line === 'number' ? line : line?.count ?? 0;
+}
+
+export function updateBasket(basket: Basket, product: Product, difference: -1 | 1): Basket {
+  const existing = Object.hasOwn(basket, product.id) ? basket[product.id] : undefined;
+  const previous = countOf(existing);
+  if (difference === 1 && previous >= product.stock) return basket;
+  if (difference === -1 && previous === 0) return basket;
+  const count = previous + difference;
+  if (count > 0) return { ...basket, [product.id]: { product, count } };
   const updated = { ...basket };
-  const quantity = (basket[id] ?? 0) + difference;
-  if (quantity > 0) updated[id] = quantity;
-  else delete updated[id];
+  delete updated[product.id];
   return updated;
 }
 
 export function readBasket(json: string | null): Basket {
   try {
     const saved: unknown = JSON.parse(json ?? 'null');
-    if (!saved || typeof saved !== 'object') return {};
-
-    return Object.fromEntries(products.flatMap(({ id }) => {
-      const count = (saved as Record<string, unknown>)[id];
-      return typeof count === 'number' && Number.isSafeInteger(count) && count > 0 ? [[id, count]] : [];
-    }));
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+    const valid = new Map<string, BasketLine | number>();
+    for (const [id, line] of Object.entries(saved)) {
+      if (legacyIds.has(id) && Number.isSafeInteger(line) && line > 0) valid.set(id, line);
+      else if (line && isProduct(line.product) && line.product.id === id && Number.isSafeInteger(line.count) && line.count > 0) {
+        valid.set(id, { product: line.product, count: line.count });
+      }
+    }
+    return Object.fromEntries(valid);
   } catch {
     return {};
   }
 }
 
-export function summarizeBasket(basket: Basket) {
-  const lines = products.flatMap((product) => {
-    const count = basket[product.id];
-    return count ? [{ product, count }] : [];
+export function reconcileBasket(basket: Basket, products: Product[]): Basket {
+  const current = new Map(products.map((product) => [product.id, product]));
+  let changed = false;
+  const entries = Object.entries(basket).map(([id, line]) => {
+    const live = current.get(id);
+    if (!live || (typeof line !== 'number' && JSON.stringify(line.product) === JSON.stringify(live))) return [id, line];
+    changed = true;
+    return [id, { product: live, count: countOf(line) }];
   });
+  return changed ? Object.fromEntries(entries) : basket;
+}
+
+export function summarizeBasket(basket: Basket) {
+  const lines = Object.values(basket).filter((line): line is BasketLine => typeof line !== 'number');
   return {
     lines,
     count: lines.reduce((sum, { count }) => sum + count, 0),
-    subtotal: lines.reduce((sum, { product, count }) => sum + product.amount * count, 0),
+    subtotal: lines.reduce((sum, { product, count }) => sum + Math.round(productPrice(product) * 100) * count, 0) / 100,
   };
 }
 
@@ -62,7 +85,9 @@ export function App() {
   const [basket, setBasket] = useState(getStoredBasket);
   const dialog = useRef<HTMLDialogElement>(null);
   const summary = summarizeBasket(basket);
-  const adjustBasket: BasketContext['adjustBasket'] = (id, difference) => setBasket((previous) => updateBasket(previous, id, difference));
+  const counts = new Map(summary.lines.map(({ product, count }) => [product.id, count]));
+  const adjustBasket: BasketContext['adjustBasket'] = (product, difference) => setBasket((previous) => updateBasket(previous, product, difference));
+  const refreshBasket = useCallback((products: Product[]) => setBasket((previous) => reconcileBasket(previous, products)), []);
 
   useEffect(() => {
     try {
@@ -73,14 +98,15 @@ export function App() {
   }, [basket]);
 
   useEffect(() => {
-    if (location.hash === '#shop') {
-      const shop = document.getElementById('shop');
-      shop?.focus({ preventScroll: true });
-      shop?.scrollIntoView();
+    const target = location.hash.slice(1);
+    if (location.pathname === '/' && homepageSections.has(target)) {
+      const section = document.getElementById(target);
+      section?.focus({ preventScroll: true });
+      section?.scrollIntoView();
       return;
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [location.key, location.hash]);
+  }, [location.key, location.hash, location.pathname]);
 
   function closeByBackdrop(event: MouseEvent<HTMLDialogElement>) {
     if (event.target === dialog.current) dialog.current.close();
@@ -90,7 +116,7 @@ export function App() {
     <>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Navbar count={summary.count} openBasket={() => dialog.current?.showModal()} />
-      <main id="main-content" tabIndex={-1}><Outlet context={{ basket, adjustBasket } satisfies BasketContext} /></main>
+      <main id="main-content" tabIndex={-1}><Outlet context={{ counts, adjustBasket, refreshBasket } satisfies BasketContext} /></main>
       <Footer />
       <Toaster position="bottom-right" richColors />
       <span className="sr-only" aria-live="polite">{summary.count} {summary.count === 1 ? 'item' : 'items'} in your basket</span>
@@ -105,15 +131,15 @@ export function App() {
               <ul className="cart-list">
                 {summary.lines.map(({ product, count }) => (
                   <li key={product.id}>
-                    <img src={productPhoto(product, 120)} alt="" />
+                    <img src={imageAt(product.imageUrl, 120)} alt="" />
                     <div className="cart-line">
                       <h3>{product.name}</h3>
-                      <p>{price(product.amount * count)}</p>
+                      <p>{price(productPrice(product) * count)}</p>
                     </div>
                     <div className="cart-stepper" aria-label={`${product.name} quantity`} role="group">
-                      <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => adjustBasket(product.id, -1)}><Minus size={16} aria-hidden="true" /></button>
+                      <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => adjustBasket(product, -1)}><Minus size={16} aria-hidden="true" /></button>
                       <span aria-live="polite">{count}</span>
-                      <button type="button" aria-label={`Add one ${product.name}`} onClick={() => adjustBasket(product.id, 1)}><Plus size={16} aria-hidden="true" /></button>
+                      <button type="button" aria-label={`Add one ${product.name}`} disabled={count >= product.stock} onClick={() => adjustBasket(product, 1)}><Plus size={16} aria-hidden="true" /></button>
                     </div>
                   </li>
                 ))}
@@ -123,7 +149,7 @@ export function App() {
           ) : (
             <div className="cart-empty"><ShoppingBag size={36} aria-hidden="true" /><p>Your basket is empty.</p></div>
           )}
-          <Link className="button dark-button" to="/#shop" onClick={() => dialog.current?.close()}>{summary.count ? 'Continue shopping' : 'Explore the market'}<ArrowRight size={18} aria-hidden="true" /></Link>
+          <Link className="button dark-button" to={shopLink()} onClick={() => dialog.current?.close()}>{summary.count ? 'Continue shopping' : 'Explore the market'}<ArrowRight size={18} aria-hidden="true" /></Link>
         </div>
       </dialog>
     </>

@@ -1,24 +1,25 @@
 import { useState } from 'react';
 import { ArrowDownRight, ArrowLeft, ArrowRight, Leaf, MoveUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { shopLink } from '../lib/catalogue';
 
 export const slides = [
   {
-    theme: 'harvest', label: 'The fresh market',
+    theme: 'harvest', label: 'The fresh market', category: 'vegetables',
     lead: 'Fresh food.', accent: 'Good mood.',
     description: 'From just-picked greens to everyday favorites, fill your basket with the good stuff.',
     photo: '1734772451376-0dd8003cb8f2', alt: 'Colorful market vegetables arranged in a wooden crate',
     caption: 'From the market',
   },
   {
-    theme: 'citrus', label: 'Seasonal fruit',
+    theme: 'citrus', label: 'Seasonal fruit', category: 'fruits',
     lead: 'A little more', accent: 'sunshine.',
     description: 'Bring something bright to the table with juicy citrus and sweet seasonal fruit.',
     photo: '1773739686762-140369959d7f', alt: 'Ripe oranges piled in a market basket',
     caption: 'Citrus season',
   },
   {
-    theme: 'bakery', label: 'The bakery',
+    theme: 'bakery', label: 'The bakery', category: 'bakery',
     lead: 'Good bread.', accent: 'Better days.',
     description: 'A crisp crust, a soft center, and a very good reason to make toast.',
     photo: '1767065888377-e5ffb4e39645', alt: 'Rustic sourdough loaf with a scored crust on a wooden board',
@@ -46,7 +47,7 @@ export function Hero() {
           <p className="eyebrow hero-eyebrow"><Leaf size={15} aria-hidden="true" />{slide.label}</p>
           <h1>{slide.lead}<br /><em>{slide.accent}</em></h1>
           <p className="hero-description">{slide.description}</p>
-          <Link className="button hero-cta" to="/#shop">Shop Now<ArrowDownRight size={20} aria-hidden="true" /></Link>
+          <Link className="button hero-cta" to={shopLink(slide.category)}>Shop Now<ArrowDownRight size={20} aria-hidden="true" /></Link>
         </div>
       </div>
       <div className="hero-controls" aria-label="Change featured collection">
