@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowRight, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { price, productPhoto, products } from './components/ProductCard';
@@ -91,6 +92,7 @@ export function App() {
       <Navbar count={summary.count} openBasket={() => dialog.current?.showModal()} />
       <main id="main-content" tabIndex={-1}><Outlet context={{ basket, adjustBasket } satisfies BasketContext} /></main>
       <Footer />
+      <Toaster position="bottom-right" richColors />
       <span className="sr-only" aria-live="polite">{summary.count} {summary.count === 1 ? 'item' : 'items'} in your basket</span>
       <dialog className="cart-dialog" ref={dialog} onClick={closeByBackdrop} aria-labelledby="basket-title">
         <div className="cart-panel">
@@ -125,19 +127,6 @@ export function App() {
         </div>
       </dialog>
     </>
-  );
-}
-
-export function AccountPreview({ mode }: { mode: 'login' | 'register' }) {
-  return (
-    <div className="shell">
-      <section className="utility-page">
-        <p className="eyebrow">GreenBasket accounts</p>
-        <h1>{mode === 'login' ? 'Log in' : 'Register'}</h1>
-        <p>Account access will be available in a future release. You can explore the market and build a basket as a guest.</p>
-        <Link className="button dark-button" to="/#shop">Shop the market<ArrowRight size={18} aria-hidden="true" /></Link>
-      </section>
-    </div>
   );
 }
 

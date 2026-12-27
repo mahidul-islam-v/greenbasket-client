@@ -1,10 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { AccountPreview, App, readBasket, summarizeBasket, updateBasket } from './App';
+import { App, readBasket, summarizeBasket, updateBasket } from './App';
 import { moveSlide, slides } from './components/Hero';
 import { price, productsInCategory } from './components/ProductCard';
 import { Home } from './pages/Home';
+import { Login } from './pages/Login';
+import { Register } from './pages/Register';
+import { ForgotPassword } from './pages/ForgotPassword';
+import { ResetPassword } from './pages/ResetPassword';
 
 function renderPage(path: string) {
   return renderToStaticMarkup(
@@ -12,8 +16,10 @@ function renderPage(path: string) {
       <Routes>
         <Route path="/" element={<App />}>
           <Route index element={<Home />} />
-          <Route path="login" element={<AccountPreview mode="login" />} />
-          <Route path="register" element={<AccountPreview mode="register" />} />
+          <Route path="login" element={<Login />} />
+          <Route path="register" element={<Register />} />
+          <Route path="forgot-password" element={<ForgotPassword />} />
+          <Route path="reset-password" element={<ResetPassword />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -50,12 +56,27 @@ describe('market preview', () => {
     expect(productsInCategory('Bakery').map(({ id }) => id)).toEqual(['sourdough']);
   });
 
-  it.each([['/login', 'Log in'], ['/register', 'Register']])('renders a guest-friendly %s preview', (path, heading) => {
-    const html = renderPage(path);
-    expect(html).toContain(`<h1>${heading}</h1>`);
-    expect(html).toContain('Account access will be available in a future release.');
-    expect(html).toContain('href="/#shop"');
-    expect(html).not.toContain('<form');
+  it('renders login and password recovery actions', () => {
+    const html = renderPage('/login');
+    expect(html).toContain('>Log in</h1>');
+    expect(html).toContain('autoComplete="current-password"');
+    expect(html).toContain('aria-label="Show password"');
+    expect(html).toContain('href="/forgot-password"');
+    expect(html).toContain('Continue with Google');
+    expect(renderPage('/forgot-password')).toContain('Send reset link');
+    expect(renderPage('/reset-password')).toContain('Request a new link');
+    expect(renderPage('/reset-password?token=fixture')).toContain('autoComplete="new-password"');
+  });
+
+  it('renders the requested profile fields and signup choices', () => {
+    const html = renderPage('/register');
+    expect(html).toContain('>Create an account</h1>');
+    expect(html).toContain('Photo URL');
+    expect(html).toContain('Continue with Google');
+    expect(html).toContain('Google creates a Customer account.');
+    expect(html).toContain('Customer');
+    expect(html).toContain('Store Manager');
+    expect(html).toContain('autoComplete="new-password"');
   });
 });
 
