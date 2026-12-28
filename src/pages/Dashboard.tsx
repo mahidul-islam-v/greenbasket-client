@@ -30,38 +30,10 @@ export function DashboardFeedback({ error, retry }: { error: OrderError; retry: 
 }
 
 export function OrdersChart({ days }: { days: ChartDay[] }) {
-  const title = useId();
-  const summary = useId();
   const total = days.reduce((count, day) => count + day.count, 0);
-  const highest = Math.max(1, ...days.map((day) => day.count));
-  const first = days[0];
-  const last = days.at(-1);
-  return (
-    <section className="dashboard-panel dashboard-chart" aria-labelledby={title}>
-      <h2 id={title}>Order activity</h2>
-      <p id={summary}><strong>{total} {total === 1 ? 'order' : 'orders'}</strong> placed over the last 30 days · Dhaka time</p>
-      <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-labelledby={title} aria-describedby={summary}>
-        {[10, 35, 60, 85].map((y) => <line key={y} x1="0" x2="300" y1={y} y2={y} className="dashboard-chart-grid" />)}
-        {days.map(({ date, count }, index) => {
-          const height = count === 0 ? 0 : Math.max(2, count / highest * 75);
-          return <rect key={date} x={index * 10 + 1.5} y={85 - height} width="7" height={height} rx="1" />;
-        })}
-      </svg>
-      {first && last && <div className="dashboard-chart-dates" aria-hidden="true">
-        <span>{formatOrderDate(first.date, 'short')}</span><span>{formatOrderDate(last.date, 'short')}</span>
-      </div>}
-      <details className="dashboard-chart-data">
-        <summary>View daily totals</summary>
-        <table>
-          <caption className="sr-only">Orders placed per day in Dhaka</caption>
-          <thead><tr><th scope="col">Date</th><th scope="col">Orders</th></tr></thead>
-          <tbody>{days.map((day) => <tr key={day.date}><th scope="row">
-            <time dateTime={day.date}>{formatOrderDate(day.date)}</time>
-          </th><td>{day.count}</td></tr>)}</tbody>
-        </table>
-      </details>
-    </section>
-  );
+  return <DashboardTrend days={days.map(({ date, count }) => ({ date, value: count }))} bars
+    heading="Order activity" unit="Orders" description={<><strong>{scaleNumber.format(total)} {total === 1 ? 'order' : 'orders'}</strong> placed over the last 30 days · Dhaka time</>}
+    disclosure="View daily totals" caption="Orders placed per day in Dhaka" column="Orders" format={scaleNumber.format} />;
 }
 
 function CustomerOverview({ account }: { account: Account }) {
@@ -69,7 +41,7 @@ function CustomerOverview({ account }: { account: Account }) {
   return (
     <section className="manager-page dashboard-page" aria-labelledby="customer-dashboard-title">
       <header className="dashboard-hero">
-        <div><h1 id="customer-dashboard-title">Customer dashboard</h1><p>Welcome, {account.user.name}.</p></div>
+        <div><h1 id="customer-dashboard-title" tabIndex={-1}>Customer dashboard</h1><p>Welcome, {account.user.name}.</p></div>
         <Link className="button" to="/shop">Shop the market<ArrowRight size={18} aria-hidden="true" /></Link>
       </header>
       {resource.state === 'loading' && <LoadingState label="Loading your dashboard…" layout="overview" />}
@@ -109,49 +81,59 @@ const orderMetrics = [
 
 const salesNumber = new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const scaleNumber = new Intl.NumberFormat('en-BD');
+const compactScale = new Intl.NumberFormat('en-BD', { notation: 'compact', maximumFractionDigits: 1 });
 
-function DashboardTrend({ days, heading, description, unit, disclosure, caption, column, format }: {
+function DashboardTrend({ days, heading, description, unit, disclosure, caption, column, format, bars = false }: {
   days: { date: string; value: number }[]; heading: string; description: ReactNode; unit: string;
-  disclosure: string; caption: string; column: string; format: (value: number) => string;
+  disclosure: string; caption: string; column: string; format: (value: number) => string; bars?: boolean;
 }) {
   const title = useId();
   const summary = useId();
+  const period = useId();
   const area = useId();
   const highest = Math.max(0, ...days.map(({ value }) => value));
   const interval = Math.max(1, highest / 4);
   const magnitude = 10 ** Math.floor(Math.log10(interval));
   const step = ([1, 2, 5, 10].find((factor) => factor * magnitude >= interval) ?? 10) * magnitude;
   const ticks = [4, 3, 2, 1, 0].map((factor) => factor * step);
+  const formatTick = (ticks[0] >= 10_000 ? compactScale : scaleNumber).format;
   const points = days.map(({ value }, index) => [
     index * 300 / Math.max(1, days.length - 1), 100 - value * 25 / step,
   ]);
   const line = points.map(([x, y], index) => (index ? 'L' : 'M') + x + ',' + y).join(' ');
-  const first = days[0];
-  const last = days.at(-1);
+  const dateLabels = days.filter((_, index) => index === 0 || index === Math.floor(days.length / 2) || index === days.length - 1);
+  const barSpace = 300 / Math.max(1, days.length);
 
   return (
-    <section className="dashboard-panel dashboard-chart dashboard-sales-chart" aria-labelledby={title}>
+    <section className={'dashboard-panel dashboard-chart' + (bars ? '' : ' dashboard-sales-chart')} aria-labelledby={title}>
       <div className="dashboard-panel-heading">
         <h2 id={title}>{heading}</h2>
-        <span className="dashboard-scope">Last 30 days · Dhaka time</span>
+        {!bars && <span id={period} className="dashboard-scope">Last 30 days · Dhaka time</span>}
       </div>
       <p id={summary}>{description}</p>
       <div className="dashboard-sales-graph">
         <span className="dashboard-sales-unit" aria-hidden="true">{unit}</span>
         <div className="dashboard-sales-scale" aria-hidden="true">
-          {ticks.map((value) => <span key={value}>{scaleNumber.format(value)}</span>)}
+          {ticks.map((value) => <span key={value}>{formatTick(value)}</span>)}
         </div>
-        <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-labelledby={title} aria-describedby={summary}>
-          <defs><linearGradient id={area} x2="0" y2="1">
-            <stop offset="0%" stopColor="#91ad66" stopOpacity=".35" />
-            <stop offset="100%" stopColor="#91ad66" stopOpacity=".04" />
-          </linearGradient></defs>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-roledescription={bars ? 'bar chart' : 'line chart'}
+          aria-labelledby={title} aria-describedby={bars ? summary : summary + ' ' + period}>
           {[0, 25, 50, 75, 100].map((y) => <line key={y} x1="0" x2="300" y1={y} y2={y} className="dashboard-chart-grid" />)}
-          {first && <><path d={line + ' L300,100 L0,100 Z'} fill={'url(#' + area + ')'} />
-            <path d={line} className="dashboard-sales-line" /></>}
+          {bars ? <g className="dashboard-order-bars">
+            {points.map(([, y], index) => (
+              <rect key={days[index].date} x={barSpace * (index + .15)} y={y} width={barSpace * .7} height={100 - y} rx="1" />
+            ))}
+          </g> : line && <>
+            <defs><linearGradient id={area} x2="0" y2="1">
+              <stop offset="0%" stopColor="#91ad66" stopOpacity=".35" />
+              <stop offset="100%" stopColor="#91ad66" stopOpacity=".04" />
+            </linearGradient></defs>
+            <path d={line + ' L300,100 L0,100 Z'} fill={'url(#' + area + ')'} />
+            <path d={line} className="dashboard-sales-line" />
+          </>}
         </svg>
-        {first && last && <div className="dashboard-chart-dates" aria-hidden="true">
-          <span>{formatOrderDate(first.date, 'short')}</span><span>{formatOrderDate(last.date, 'short')}</span>
+        {dateLabels.length > 0 && <div className="dashboard-chart-dates" aria-hidden="true">
+          {dateLabels.map(({ date }) => <time key={date} dateTime={date}>{formatOrderDate(date, 'short')}</time>)}
         </div>}
       </div>
       <details className="dashboard-chart-data">
@@ -183,7 +165,7 @@ function ManagerOverview({ account }: { account: Account }) {
     <section className="manager-page dashboard-page manager-overview" aria-labelledby="manager-dashboard-title">
       <header className="dashboard-hero">
         <div>
-          <h1 id="manager-dashboard-title">Store Manager dashboard</h1>
+          <h1 id="manager-dashboard-title" tabIndex={-1}>Store Manager dashboard</h1>
           {dashboard && <p>{dashboard.store.name}</p>}
         </div>
         {dashboard && <div className="manager-overview-actions">
@@ -274,7 +256,7 @@ function AdminOverview({ account }: { account: Account }) {
   return (
     <section className="manager-page dashboard-page admin-overview" aria-labelledby="admin-dashboard-title">
       <header className="dashboard-hero">
-        <div><h1 id="admin-dashboard-title">Admin dashboard</h1><p>Marketplace activity and account operations</p></div>
+        <div><h1 id="admin-dashboard-title" tabIndex={-1}>Admin dashboard</h1><p>Marketplace activity and account operations</p></div>
       </header>
       {resource.state === 'loading' && <LoadingState label="Loading the admin dashboard…" layout="overview" />}
       {resource.state === 'error' && (
@@ -372,7 +354,7 @@ export function Dashboard() {
   return (
     <section className="manager-page dashboard-page">
       <header className="dashboard-hero">
-        <div><h1>Store Manager dashboard</h1><p>Your store access is pending. Store tools are available once your account is activated and assigned a store.</p></div>
+        <div><h1 tabIndex={-1}>Store Manager dashboard</h1><p>Your store access is pending. Store tools are available once your account is activated and assigned a store.</p></div>
         <Link className="button" to="/dashboard/profile">Edit profile<ArrowRight size={18} aria-hidden="true" /></Link>
       </header>
       <section className="dashboard-panel dashboard-details" id="details" aria-labelledby="details-title">

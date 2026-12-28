@@ -1,6 +1,6 @@
 import { Banknote, LayoutDashboard, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, ShoppingBag,
   ShoppingCart, Store, UserRound, UserRoundCog, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import type { Account } from '../lib/auth-client';
 import { adminManagersPath, adminTransactionsPath } from '../lib/dashboard';
@@ -31,7 +31,9 @@ export function DashboardSidebar({ collapsed, role, toggleCollapsed }: {
   const [mobileOpen, setMobileOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const mobileToggle = useRef<HTMLButtonElement>(null);
+  const desktopToggle = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const followingLink = useRef(false);
   const desktopId = useId();
   const drawerId = useId();
   const titleId = useId();
@@ -40,18 +42,39 @@ export function DashboardSidebar({ collapsed, role, toggleCollapsed }: {
   const label = role === 'manager' ? 'Manager dashboard' : titles[role] + ' navigation';
 
   useEffect(() => {
-    const desktop = window.matchMedia('(min-width: 761px)');
+    const desktop = window.matchMedia('(width > 760px)');
     const closeOnDesktop = () => { if (desktop.matches) drawer.current?.close(); };
     desktop.addEventListener('change', closeOnDesktop);
     return () => desktop.removeEventListener('change', closeOnDesktop);
   }, []);
+
+  useEffect(() => {
+    if (!drawer.current?.open) return;
+    followingLink.current = true;
+    drawer.current.close();
+  }, [pathname]);
+
+  function follow(event: MouseEvent<HTMLAnchorElement>, path: string) {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    followingLink.current = path !== pathname;
+    drawer.current?.close();
+  }
+
+  function afterClose() {
+    setMobileOpen(false);
+    if (!followingLink.current) {
+      const trigger = mobileToggle.current?.getClientRects().length ? mobileToggle.current : desktopToggle.current;
+      trigger?.focus({ preventScroll: true });
+    }
+    followingLink.current = false;
+  }
 
   function navigation(mobile: boolean) {
     return (
       <nav id={mobile ? undefined : desktopId} className="manager-side-links" aria-label={label}>
         {links[role].map(({ path, label, icon: Icon }) => (
           <NavLink to={path} key={path} end={path !== managerOrdersPath && path !== adminTransactionsPath && (path !== storePath || !inProductEdit)}
-            onClick={mobile ? () => drawer.current?.close() : undefined}
+            onClick={mobile ? (event) => follow(event, path) : undefined}
             aria-label={label} title={!mobile && collapsed ? label : undefined}>
             <Icon size={19} aria-hidden="true" /><span>{label}</span>
           </NavLink>
@@ -64,21 +87,21 @@ export function DashboardSidebar({ collapsed, role, toggleCollapsed }: {
     <aside className="manager-sidebar dashboard-sidebar" data-role={role}>
       <div className="manager-sidebar-heading">
         <span className="manager-sidebar-label">{titles[role]}</span>
-        <button type="button" className="manager-side-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        <button type="button" ref={desktopToggle} className="manager-side-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-controls={desktopId} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           onClick={toggleCollapsed}><ToggleIcon size={20} aria-hidden="true" /></button>
-        <button type="button" ref={mobileToggle} className="manager-mobile-toggle" aria-label="Open dashboard menu"
+        <button type="button" ref={mobileToggle} className="manager-mobile-toggle dashboard-menu-trigger" aria-label="Open dashboard menu"
           aria-controls={drawerId} aria-expanded={mobileOpen} aria-haspopup="dialog" onClick={() => {
             drawer.current?.showModal();
             setMobileOpen(true);
             closeButton.current?.focus();
           }}>
-          <Menu size={20} aria-hidden="true" />
+          <Menu size={20} aria-hidden="true" />Menu
         </button>
       </div>
       {navigation(false)}
       <dialog id={drawerId} aria-labelledby={titleId} className="dashboard-drawer" ref={drawer}
-        onClose={() => { setMobileOpen(false); mobileToggle.current?.focus(); }}
+        onClose={afterClose}
         onClick={(event) => { if (event.target === drawer.current) drawer.current?.close(); }}>
         <div className="dashboard-drawer-body">
           <div className="manager-sidebar-heading">

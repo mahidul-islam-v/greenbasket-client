@@ -91,7 +91,7 @@ export function Profile() {
   return (
     <section className="manager-page dashboard-page" aria-labelledby="profile-title">
       <header className="dashboard-hero">
-        <div><h1 id="profile-title">Profile</h1><p>{account.dashboard === 'customer'
+        <div><h1 id="profile-title" tabIndex={-1}>Profile</h1><p>{account.dashboard === 'customer'
           ? 'Edit your account details and save delivery information for checkout.'
           : 'Edit your account details and contact information.'}</p></div>
       </header>

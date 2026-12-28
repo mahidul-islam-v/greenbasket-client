@@ -14,6 +14,9 @@ describe('customer dashboard views', () => {
     const html = renderToStaticMarkup(<OrdersChart days={days} />);
     expect(html).toContain('role="img"');
     expect(html).toContain('2 orders');
+    expect(html).toContain('class="dashboard-sales-unit" aria-hidden="true">Orders</span>');
+    expect(html).toContain('aria-roledescription="bar chart"');
+    expect(html.match(/<rect/g)).toHaveLength(30);
     expect(html).toContain('View daily totals');
     expect(html.match(/<tr>/g)).toHaveLength(31);
     expect(html).not.toContain('NaN');

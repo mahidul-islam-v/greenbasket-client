@@ -29,7 +29,7 @@ export function TransactionsTable({ transactions, query }: { transactions: Admin
   return <table className="manager-orders-table admin-table admin-ledger" role="table">
     <caption className="sr-only">Marketplace transactions</caption>
     <thead role="rowgroup"><tr role="row">
-      {['Order and reference', 'Customer and store', 'Method', 'Amount', 'Status', 'Time'].map((label) => (
+      {['Order and reference', 'Customer and store', 'Method', 'Amount', 'Status', 'Time (Dhaka)'].map((label) => (
         <th scope="col" role="columnheader" key={label}>{label}</th>
       ))}
     </tr></thead>
@@ -52,7 +52,7 @@ export function TransactionsTable({ transactions, query }: { transactions: Admin
       <td role="cell"><span className="manager-order-cell-label" aria-hidden="true">Status</span>
         <TransactionStatusBadge status={transaction.status} />
       </td>
-      <td role="cell"><span className="manager-order-cell-label" aria-hidden="true">Time</span>
+      <td role="cell"><span className="manager-order-cell-label" aria-hidden="true">Time (Dhaka)</span>
         <TransactionTime time={transaction.occurredAt} />
       </td>
     </tr>)}</tbody>
@@ -109,7 +109,7 @@ export function TransactionSummary({ transaction }: { transaction: AdminTransact
       <TransactionStatusBadge status={status} />
     </div>
     <dl className="admin-transaction-amount">
-      <div><dt>Amount</dt><dd><Banknote size={25} aria-hidden="true" />{amountLabel(amountPoisha)}</dd></div>
+      <div><dt>Amount</dt><dd className="admin-money"><Banknote size={25} aria-hidden="true" /><span>{amountLabel(amountPoisha)}</span></dd></div>
       <div><dt>{status === 'paid' ? 'Received at' : 'Last updated'} · Dhaka time</dt><dd><TransactionTime time={occurredAt} /></dd></div>
     </dl>
     <dl className="admin-transaction-fields">

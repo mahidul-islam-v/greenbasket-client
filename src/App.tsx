@@ -39,6 +39,7 @@ function reviewedNotices(): string[] {
 
 export function App() {
   const location = useLocation();
+  const previousPath = useRef(location.pathname);
   const session = authClient.useSession();
   const user = session.data?.user;
   const role = user && 'role' in user ? user.role : undefined;
@@ -62,6 +63,8 @@ export function App() {
     : basket.preview.subtotal;
 
   useEffect(() => {
+    const pathChanged = previousPath.current !== location.pathname;
+    previousPath.current = location.pathname;
     const target = location.hash.slice(1);
     if (location.pathname === '/' && homepageSections.has(target)) {
       const section = document.getElementById(target);
@@ -70,6 +73,10 @@ export function App() {
       return;
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
+    const main = document.getElementById('main-content');
+    if (pathChanged && !main?.contains(document.activeElement) && !document.querySelector('dialog[open]')) {
+      main?.focus({ preventScroll: true });
+    }
   }, [location.key, location.hash, location.pathname]);
 
   useEffect(() => {

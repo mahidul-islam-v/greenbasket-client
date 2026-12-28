@@ -1,6 +1,6 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Suspense, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Link, Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { DashboardSidebar } from './DashboardSidebar';
 import { LoadingState } from './LoadingState';
@@ -12,12 +12,23 @@ export function DashboardLayout() {
   const account = useOutletContext<Account>();
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
+  const previousPath = useRef(pathname);
+
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    const region = content.current;
+    if (!region || region.contains(document.activeElement)) return;
+    const heading = region.querySelector<HTMLHeadingElement>('h1[tabindex="-1"]');
+    (heading ?? region).focus({ preventScroll: true });
+  }, [pathname]);
 
   return (
     <div className="shell manager-workspace dashboard-workspace" data-collapsed={collapsed}>
       <DashboardSidebar key={account.user.id} role={account.dashboard} collapsed={collapsed}
         toggleCollapsed={() => setCollapsed((open) => !open)} />
-      <div className="manager-content">
+      <div className="manager-content" ref={content} role="region" aria-label="Dashboard content" tabIndex={-1}>
         <Suspense key={pathname} fallback={<LoadingState label="Loading dashboard page…" />}>
           <Outlet context={account} />
         </Suspense>

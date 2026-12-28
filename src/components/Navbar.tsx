@@ -78,7 +78,7 @@ function ProfileMenu({ user, closeNavigation, onSignOut }: {
 }
 
 export function Navbar({ count, openBasket, onSignOut }: { count: number; openBasket: () => void; onSignOut: () => void }) {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
   const { data: session } = authClient.useSession();
   const [menuOpen, setMenuOpen] = useState(false);
   const firstLink = useRef<HTMLAnchorElement>(null);
@@ -87,6 +87,15 @@ export function Navbar({ count, openBasket, onSignOut }: { count: number; openBa
   useEffect(() => {
     if (menuOpen) firstLink.current?.focus();
   }, [menuOpen]);
+
+  useEffect(() => { setMenuOpen(false); }, [key]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(width > 760px)');
+    const closeOnDesktop = () => { if (desktop.matches) setMenuOpen(false); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
 
   function handleMenuEscape(event: KeyboardEvent) {
     if (!menuOpen || event.key !== 'Escape') return;
@@ -106,7 +115,9 @@ export function Navbar({ count, openBasket, onSignOut }: { count: number; openBa
         <Leaf size={13} aria-hidden="true" />
         <span>Fresh picks for everyday tables</span>
       </div>
-      <div className={`nav-wrap shell${session ? ' is-signed-in' : ''}`}>
+      <div className={`nav-wrap shell${session ? ' is-signed-in' : ''}`} onBlur={(event) => {
+        if (menuOpen && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+      }}>
         <Brand onClick={closeMenu} />
         <nav
           id="market-navigation"
@@ -131,7 +142,7 @@ export function Navbar({ count, openBasket, onSignOut }: { count: number; openBa
             <ShoppingBag size={19} strokeWidth={1.8} aria-hidden="true" />
             <span className="basket-count" key={count} data-has-items={count > 0 || undefined} aria-hidden="true">{count}</span>
           </button>
-          <button ref={menuToggle} className="menu-toggle" type="button" onKeyDown={handleMenuEscape} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="market-navigation" onClick={() => setMenuOpen(!menuOpen)}>
+          <button ref={menuToggle} className="menu-toggle" type="button" onKeyDown={handleMenuEscape} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="market-navigation" onClick={() => setMenuOpen((open) => !open)}>
             {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
           </button>
         </div>
