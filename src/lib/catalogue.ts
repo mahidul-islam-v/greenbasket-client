@@ -118,12 +118,13 @@ export function useCatalogue<K extends CatalogueKind>(kind: K) {
   };
 }
 
-export function shopLink(category?: string, product?: string) {
+export function shopLink(category?: string) {
   const params = new URLSearchParams();
   if (category) params.set('category', category);
-  if (product) params.set('product', product);
-  return `/${params.size ? `?${params}` : ''}#shop`;
+  return params.size ? '/shop?' + params : '/shop';
 }
+
+export const productLink = (id: string) => '/products/' + encodeURIComponent(id);
 
 export function catalogueProducts(featured: Product[], offers: Product[], category?: string | null, selected?: string | null) {
   if (!category && !selected) return featured;

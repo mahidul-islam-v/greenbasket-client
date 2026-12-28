@@ -24,7 +24,7 @@ export function Dashboard() {
         <h1>{panel.title}</h1>
         <p>{panel.description}</p>
         {account.dashboard === 'manager' && <Link className="button dark-button" to={storePath}>Open My Store<ArrowRight size={18} aria-hidden="true" /></Link>}
-        {account.dashboard === 'customer' && <Link className="button dark-button" to="/#shop">Shop the market<ArrowRight size={18} aria-hidden="true" /></Link>}
+        {account.dashboard === 'customer' && <Link className="button dark-button" to="/shop">Shop the market<ArrowRight size={18} aria-hidden="true" /></Link>}
       </section>
       <section className="dashboard-details" id="details" aria-labelledby="details-title">
         <h2 id="details-title">Your account</h2>

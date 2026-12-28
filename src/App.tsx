@@ -14,7 +14,7 @@ const homepageSections = new Set(['shop', 'categories', 'offers', 'benefits', 'h
 
 export type BasketContext = {
   counts: ReadonlyMap<string, number>;
-  adjustBasket: (product: Product, difference: -1 | 1) => void;
+  adjustBasket: (product: Product, difference: number) => void;
   refreshBasket: (products: Product[]) => void;
 };
 
@@ -22,13 +22,17 @@ function countOf(line: BasketLine | number | undefined) {
   return typeof line === 'number' ? line : line?.count ?? 0;
 }
 
-export function updateBasket(basket: Basket, product: Product, difference: -1 | 1): Basket {
+function basketProduct({ id, name, storeName, category, imageUrl, unit, price, salePrice, stock }: Product): Product {
+  return { id, name, storeName, category, imageUrl, unit, price, salePrice, stock };
+}
+
+export function updateBasket(basket: Basket, product: Product, difference: number): Basket {
   const existing = Object.hasOwn(basket, product.id) ? basket[product.id] : undefined;
   const previous = countOf(existing);
-  if (difference === 1 && previous >= product.stock) return basket;
-  if (difference === -1 && previous === 0) return basket;
   const count = previous + difference;
-  if (count > 0) return { ...basket, [product.id]: { product, count } };
+  if (!Number.isSafeInteger(difference) || difference < -1 || difference === 0 ||
+      count < 0 || (difference > 0 && count > product.stock)) return basket;
+  if (count > 0) return { ...basket, [product.id]: { product: basketProduct(product), count } };
   const updated = { ...basket };
   delete updated[product.id];
   return updated;
@@ -42,7 +46,7 @@ export function readBasket(json: string | null): Basket {
     for (const [id, line] of Object.entries(saved)) {
       if (legacyIds.has(id) && Number.isSafeInteger(line) && line > 0) valid.set(id, line);
       else if (line && isProduct(line.product) && line.product.id === id && Number.isSafeInteger(line.count) && line.count > 0) {
-        valid.set(id, { product: line.product, count: line.count });
+        valid.set(id, { product: basketProduct(line.product), count: line.count });
       }
     }
     return Object.fromEntries(valid);
@@ -51,14 +55,23 @@ export function readBasket(json: string | null): Basket {
   }
 }
 
+export function serializeBasket(basket: Basket) {
+  const entries = Object.entries(basket).map(([id, line]) => [
+    id, typeof line === 'number' ? line : { product: basketProduct(line.product), count: line.count },
+  ]);
+  return JSON.stringify(Object.fromEntries(entries));
+}
+
 export function reconcileBasket(basket: Basket, products: Product[]): Basket {
   const current = new Map(products.map((product) => [product.id, product]));
   let changed = false;
   const entries = Object.entries(basket).map(([id, line]) => {
     const live = current.get(id);
-    if (!live || (typeof line !== 'number' && JSON.stringify(line.product) === JSON.stringify(live))) return [id, line];
+    if (!live) return [id, line];
+    const product = basketProduct(live);
+    if (typeof line !== 'number' && JSON.stringify(line.product) === JSON.stringify(product)) return [id, line];
     changed = true;
-    return [id, { product: live, count: countOf(line) }];
+    return [id, { product, count: countOf(line) }];
   });
   return changed ? Object.fromEntries(entries) : basket;
 }
@@ -91,7 +104,7 @@ export function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(basket));
+      window.localStorage.setItem(storageKey, serializeBasket(basket));
     } catch {
       // The basket still works during this visit when storage is unavailable.
     }

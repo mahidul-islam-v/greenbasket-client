@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { passwordMeetsPolicy, safeAccountReturn } from './lib/auth-client';
+import { loginDestination, passwordMeetsPolicy, safeAccountReturn } from './lib/auth-client';
 
 describe('account form validation and redirect targets', () => {
   it.each(['Abcdef', 'MarketPass', ' FreshA '])('accepts a mixed-case password %j', (password) => {
@@ -14,9 +14,16 @@ describe('account form validation and redirect targets', () => {
     expect(safeAccountReturn('/dashboard?view=account#details')).toBe('/dashboard?view=account#details');
   });
 
+  it('returns to the selected product after login', () => {
+    const path = '/products/abc_123-demo';
+    expect(safeAccountReturn(path)).toBe(path);
+    expect(new URL(loginDestination(path), 'https://market.test').searchParams.get('next')).toBe(path);
+  });
+
   it.each([
     null, 'https://example.test/dashboard', '//example.test/dashboard', '/\\example.test/dashboard',
     '/dashboard/../login', '/dashboard%2f..%2flogin', '/login', '/api/auth/sign-out',
+    '/products/../login', '/products/%2f%2fother.test', '/products/id/extra', '/products/id\n',
   ])('falls back to the dashboard for an unsafe or unrelated target %j', (target) => {
     expect(safeAccountReturn(target)).toBe('/dashboard');
   });

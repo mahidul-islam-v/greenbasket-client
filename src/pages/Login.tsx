@@ -50,7 +50,7 @@ export function Login() {
   if (session && !busy && !googleBusy) return <Navigate to={next} replace />;
 
   return (
-    <AuthLayout title="Log in" description="Welcome back to GreenBasket.">
+    <AuthLayout title="Log in" description={next.startsWith('/products/') ? 'Log in to view your selected product.' : 'Welcome back to GreenBasket.'}>
       <form className="auth-form" onSubmit={handleSubmit}>
         <div className="auth-field">
           <label htmlFor="email">Email address</label>

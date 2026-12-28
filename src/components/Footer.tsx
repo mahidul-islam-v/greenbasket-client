@@ -18,7 +18,7 @@ export function Footer() {
           </div>
           <nav aria-label="Footer" className="footer-links">
             <Link to="/#categories">Categories</Link>
-            <Link to="/#shop">Shop the market</Link>
+            <Link to="/shop">Shop the market</Link>
             <Link to="/#offers">Special offers</Link>
             <Link to="/#how-it-works">How it works</Link>
             {session ? <Link to="/dashboard">Dashboard</Link> : <><Link to="/login">Log in</Link><Link to="/register">Register</Link></>}

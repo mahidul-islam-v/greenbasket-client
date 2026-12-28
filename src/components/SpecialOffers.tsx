@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { imageAt, price, productPrice, savingsPercent, shopLink, type Product } from '../lib/catalogue';
+import { imageAt, price, productLink, productPrice, savingsPercent, type Product } from '../lib/catalogue';
 import { CatalogueMessage, ProductSkeleton } from './ProductSkeleton';
 
 export function SpecialOffers({ items, status, retry }: { items: Product[]; status: 'loading' | 'ready' | 'error'; retry: () => void }) {
@@ -29,7 +29,9 @@ export function SpecialOffers({ items, status, retry }: { items: Product[]; stat
                     <strong><span className="sr-only">Sale price </span>{price(productPrice(product))}</strong>
                     <del><span className="sr-only">Regular price </span>{price(product.price)}</del>
                   </p>
-                  <Link className="button dark-button" to={shopLink(product.category, product.id)} aria-label={`Shop now: ${product.name}`}>Shop Now<ArrowUpRight size={17} aria-hidden="true" /></Link>
+                  <Link className="button dark-button" to={productLink(product.id)} aria-label={'Shop now: ' + product.name}>
+                    Shop Now<ArrowUpRight size={17} aria-hidden="true" />
+                  </Link>
                 </div>
               </article>
             );

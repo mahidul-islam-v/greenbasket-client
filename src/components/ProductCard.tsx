@@ -1,5 +1,6 @@
-import { Check, Plus } from 'lucide-react';
-import { categoryName, imageAt, price, productPrice, savingsPercent, type Product } from '../lib/catalogue';
+import { ArrowUpRight, Check, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { categoryName, imageAt, price, productLink, productPrice, savingsPercent, type Product } from '../lib/catalogue';
 
 export function ProductCard({ product, category, count, selected, onAdd }: {
   product: Product; category?: string; count: number; selected: boolean; onAdd: () => void;
@@ -32,6 +33,9 @@ export function ProductCard({ product, category, count, selected, onAdd }: {
             {count > 0 && <span className="product-count" aria-hidden="true">{count}</span>}
           </button>
         </div>
+        <Link className="product-details-link" to={productLink(product.id)}>
+          View Details<span className="sr-only"> for {product.name}</span><ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
       </div>
     </article>
   );

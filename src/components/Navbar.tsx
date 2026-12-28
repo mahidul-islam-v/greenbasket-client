@@ -94,7 +94,7 @@ export function Navbar({ count, openBasket }: { count: number; openBasket: () =>
 
   const closeMenu = () => setMenuOpen(false);
   const atHome = pathname === '/' && !hash;
-  const atShop = pathname === '/' && hash === '#shop';
+  const atShop = pathname === '/shop';
   const atOffers = pathname === '/' && hash === '#offers';
 
   return (
@@ -113,7 +113,7 @@ export function Navbar({ count, openBasket }: { count: number; openBasket: () =>
         >
           <div className="nav-primary">
             <Link ref={firstLink} to="/" aria-current={atHome ? 'page' : undefined} onClick={closeMenu}>Home</Link>
-            <Link to="/#shop" aria-current={atShop ? 'location' : undefined} onClick={closeMenu}>Shop</Link>
+            <Link to="/shop" aria-current={atShop ? 'page' : undefined} onClick={closeMenu}>Shop</Link>
             <Link to="/#offers" aria-current={atOffers ? 'location' : undefined} onClick={closeMenu}>Offers</Link>
             {session && <Link to="/dashboard" aria-current={pathname === '/dashboard' ? 'page' : undefined} onClick={closeMenu}>Dashboard</Link>}
           </div>

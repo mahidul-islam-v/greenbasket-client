@@ -20,7 +20,9 @@ export function passwordMeetsPolicy(password: string) {
 }
 
 export function safeAccountReturn(target: string | null) {
-  return target && /^\/dashboard\/?(?:[?#][^\\\r\n]*)?$/.test(target) ? target : '/dashboard';
+  if (target && !/[\u0000-\u001f\u007f]/.test(target) &&
+      (/^\/dashboard\/?(?:[?#][^\\]*)?$/.test(target) || /^\/products\/[a-z\d_-]{1,128}$/i.test(target))) return target;
+  return '/dashboard';
 }
 
 export function loginDestination(next: string) {

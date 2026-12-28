@@ -17,7 +17,7 @@ describe('storefront catalogue', () => {
   it('uses a shareable shop target and finds a selected offer even if it is not featured', () => {
     const original = previewProducts[0];
     const offer: Product = { ...original, id: 'extra-offer', salePrice: 100 };
-    expect(shopLink(offer.category, offer.id)).toBe(`/?category=${offer.category}&product=extra-offer#shop`);
+    expect(shopLink(offer.category)).toBe(`/shop?category=${offer.category}`);
     expect(catalogueProducts([original], [offer, original], original.category, offer.id)).toEqual([offer, original]);
     expect(catalogueProducts([original], [offer], 'bakery')).toEqual([]);
   });
