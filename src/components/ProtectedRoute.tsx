@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { apiFetch, loginDestination, unavailableMessage, type Account } from '../lib/auth-client';
+import { managerLoginDestination, managerReturnPath } from '../lib/inventory';
 
 type Result =
   | { state: 'loading' | 'guest' | 'error' }
@@ -31,7 +32,10 @@ export function ProtectedRoute() {
     return () => controller.abort();
   }, [key, retry]);
 
-  if (result.state === 'guest') return <Navigate replace to={loginDestination(`${pathname}${search}${hash}`)} />;
+  if (result.state === 'guest') {
+    const destination = managerReturnPath(pathname) ? managerLoginDestination(pathname) : loginDestination(pathname + search + hash);
+    return <Navigate replace to={destination} />;
+  }
   if (result.state === 'signed-in') return <Outlet context={result.account} />;
 
   return (
