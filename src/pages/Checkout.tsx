@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { DeliveryForm, PaymentChoices, paymentOptions, validateDelivery,
   type Delivery, type DeliveryErrors, type PaymentChoice } from '../components/DeliveryForm';
+import { LoadingState } from '../components/LoadingState';
 import { OrderSummary } from '../components/OrderSummary';
 import type { CustomerContext } from '../components/ProtectedRoute';
 import { loginDestination } from '../lib/auth-client';
@@ -161,7 +162,7 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
         <p>Check the status of your previous checkout.</p>
         <Link className="button basket-secondary" to={orderPath(activeOrder ?? pending!)}>View order status</Link>
       </div>}
-      {(!signedCart || (!cart && !basket.error)) && <p className="basket-update" role="status">Loading your store basket…</p>}
+      {(!signedCart || (!cart && !basket.error)) && <LoadingState label="Loading your store basket…" layout="detail" />}
       {cart && !group && <div className="basket-feedback">
         <p role="alert">This store has no items in your basket.</p>
         <Link className="button basket-secondary" to="/cart">View basket</Link>

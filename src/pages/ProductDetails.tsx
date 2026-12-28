@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Minus, Plus, ShoppingBag, Store, Tag } from 'lucide-react';
 import { Link, Navigate, useOutletContext, useParams } from 'react-router-dom';
 import type { BasketContext } from '../App';
+import { LoadingState } from '../components/LoadingState';
 import { MarketImage } from '../components/ProductCard';
 import { CatalogueMessage } from '../components/ProductSkeleton';
 import { loginDestination } from '../lib/auth-client';
@@ -75,15 +76,16 @@ export function ProductDetails() {
     <div className="shell detail-shell">
       <Link className="detail-back" to="/shop"><ArrowLeft size={18} aria-hidden="true" />Back to shop</Link>
       {resource.status === 'loading' && (
-        <div className="detail-grid" role="status" aria-label="Loading product details">
-          <div className="detail-photo skeleton" aria-hidden="true" />
-          <div className="detail-content placeholder-copy" aria-hidden="true"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>
-        </div>
+        <LoadingState label="Loading product details…" accessibleLabel="Loading product details" layout="product" />
       )}
       {resource.status === 'error' && (
         <section className="detail-status">
           <h1>Product details</h1>
-          {resource.code === 404 || resource.code === 400 ? <CatalogueMessage>This product is no longer available.</CatalogueMessage> :
+          {resource.code === 404 || resource.code === 400 ? (
+            <CatalogueMessage action={<Link className="button dark-button" to="/shop">Browse the shop</Link>}>
+              This product is no longer available.
+            </CatalogueMessage>
+          ) :
             <CatalogueMessage retry={retry}>Product details couldn’t load.</CatalogueMessage>}
         </section>
       )}

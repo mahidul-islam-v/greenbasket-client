@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { BasketQuantity, CartPhoto, lineIssue } from './components/OrderSummary';
+import { loadPage } from './components/RouteError';
 import { authClient, loginDestination } from './lib/auth-client';
 import { price, productPrice, shopLink } from './lib/catalogue';
 import { useBasket, type BasketContext as ActiveBasket, type MergeAdjustment } from './lib/cart';
@@ -14,7 +15,7 @@ import { useBasket, type BasketContext as ActiveBasket, type MergeAdjustment } f
 export type BasketContext = Pick<ActiveBasket, 'adjustBasket' | 'counts' | 'refreshBasket'>;
 
 const homepageSections = new Set(['shop', 'categories', 'offers', 'benefits', 'how-it-works']);
-const GroceryAssistant = lazy(() => import('./components/GroceryAssistant'));
+const GroceryAssistant = lazy(() => loadPage(import('./components/GroceryAssistant')));
 
 const mergeReasons: Record<MergeAdjustment['reason'], string> = {
   unavailable: 'No longer available',
@@ -186,16 +187,5 @@ export function App() {
         </div>
       </dialog>
     </>
-  );
-}
-
-export function MissingPage() {
-  return (
-    <div className="shell">
-      <section className="utility-page">
-        <h1>Page not found</h1>
-        <Link className="button dark-button" to="/">Back to the market<ArrowRight size={18} aria-hidden="true" /></Link>
-      </section>
-    </div>
   );
 }

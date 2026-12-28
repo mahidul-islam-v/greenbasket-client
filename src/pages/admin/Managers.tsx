@@ -1,9 +1,10 @@
 
 import { Search, UserRoundCog, Users } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { Navigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { AdminFeedback, AdminPagination } from '../../components/DashboardLayout';
+import { LoadingState } from '../../components/LoadingState';
 import type { Account } from '../../lib/auth-client';
 import {
   adminManagersPath, adminQuery, adminRequest, customerHistoryPage, useDashboardResource,
@@ -99,7 +100,7 @@ function ManagerEditor({ manager, accountId, close, complete }: {
         <p className="dashboard-muted">{manager.email}</p></div>
       <button type="button" className="manager-secondary" onClick={close}>Close editor</button>
     </div>
-    {resource.state === 'loading' && <p className="manager-state" role="status">Loading active stores…</p>}
+    {resource.state === 'loading' && <LoadingState label="Loading active stores…" />}
     {resource.state === 'error' && <AdminFeedback error={resource.error} retry={refresh} />}
     {resource.state === 'ready' && <>
       {!stores.length && <p className="dashboard-muted" role="status">There are no active stores to assign.</p>}
@@ -185,7 +186,7 @@ function ManagerDirectory({ accountId, search, status, page, heading }: {
         setNotice({ text, error });
         refresh();
       }} />}
-    {resource.state === 'loading' && <p className="manager-state" role="status">Loading managers…</p>}
+    {resource.state === 'loading' && <LoadingState label="Loading managers…" />}
     {resource.state === 'error' && <AdminFeedback error={resource.error} retry={refresh} />}
     {data && <div className="dashboard-panel manager-orders-panel">
       {data.items.length ? <>
@@ -200,6 +201,8 @@ function ManagerDirectory({ accountId, search, status, page, heading }: {
         {search || status ? <Search size={26} aria-hidden="true" /> : <Users size={26} aria-hidden="true" />}
         <h2>{search || status ? 'No matching managers' : 'No store managers yet'}</h2>
         <p>{search || status ? 'Try a different search or access filter.' : 'Manager requests will appear here when people sign up.'}</p>
+        {(search || status) && <Link className="manager-secondary" to={adminManagersPath}
+          onClick={() => heading.current?.focus({ preventScroll: true })}>Show all managers</Link>}
       </div>}
       <AdminPagination page={page} count={totalPages} path={path} heading={heading} label="Manager pages" />
     </div>}

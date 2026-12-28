@@ -3,6 +3,7 @@ import { Link, Navigate, Outlet, useLocation, useOutletContext } from 'react-rou
 import type { BasketContext } from '../lib/cart';
 import { apiFetch, authClient, loginDestination, unavailableMessage, type Account } from '../lib/auth-client';
 import { managerLoginDestination, managerReturnPath } from '../lib/inventory';
+import { LoadingState } from './LoadingState';
 
 type Result =
   | { state: 'loading' | 'guest' | 'error' }
@@ -72,7 +73,7 @@ export function ProtectedRoute({ product = false, customer = false }: { product?
       <section className="utility-page account-status">
         <h1>{product ? 'Product details' : customer ?
           (pathname === '/cart' ? 'Your basket' : pathname.startsWith('/orders/') ? 'Order status' : 'Checkout') : 'Dashboard'}</h1>
-        {result.state === 'loading' ? <p role="status">Checking your account…</p> : (
+        {result.state === 'loading' ? <LoadingState label="Checking your account…" /> : (
           <>
             <p role="alert">{unavailableMessage}</p>
             <div className="account-status-actions">

@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, Banknote, ChevronLeft, ChevronRight, Package, 
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { LoadingState } from '../../components/LoadingState';
 import { OrderTimeline } from '../../components/OrderList';
 import { OrderSummary } from '../../components/OrderSummary';
 import type { Account } from '../../lib/auth-client';
@@ -89,7 +90,7 @@ function ManagerOrderList({ scope, page }: { scope: ManagerScope; page: number }
         <div><h1 id="manager-orders-title" ref={heading} tabIndex={-1}>Manage Orders</h1>
           {data && <p>{data.store.name}</p>}</div>
       </header>
-      {resource.state === 'loading' && <p className="manager-state" role="status">Loading store orders…</p>}
+      {resource.state === 'loading' && <LoadingState label="Loading store orders…" />}
       {resource.state === 'error' && <OrdersFeedback error={resource.error} retry={refresh} page={page} />}
       {data && <div className="dashboard-panel manager-orders-panel">
         {data.orders.length ? <>
@@ -182,7 +183,7 @@ function ManagerOrderDetails({ scope, id, page }: { scope: ManagerScope; id: str
           {order && <p>{order.storeName} · <time dateTime={order.createdAt}>{formatOrderDate(order.createdAt, 'time')}</time></p>}</div>
       </header>
       {notice && <p className="manager-notice" role="status">{notice}</p>}
-      {resource.state === 'loading' && <p className="manager-state" role="status">Loading order details…</p>}
+      {resource.state === 'loading' && <LoadingState label="Loading order details…" layout="detail" />}
       {resource.state === 'error' && <OrdersFeedback error={resource.error} retry={refresh} page={page} />}
       {order && data && <div className="manager-order-detail-layout">
         <div className="manager-order-detail-main">

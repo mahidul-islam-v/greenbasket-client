@@ -5,6 +5,7 @@ import { Link, useLocation, useOutletContext } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { InventoryFeedback } from '../../components/DashboardLayout';
 import { InventoryTable } from '../../components/InventoryTable';
+import { LoadingState } from '../../components/LoadingState';
 import { addProductPath, InventoryError, inventoryRequest, useInventory, type InventoryList, type InventoryProduct, type ManagerStore, type StockFilter } from '../../lib/inventory';
 
 const metrics = [
@@ -129,12 +130,13 @@ export function MyStore() {
         </label>
       </form>
       {notice && <p className="manager-notice" role="status">{notice}</p>}
-      {resource.state === 'loading' && <p className="manager-state" role="status">Loading inventory…</p>}
+      {resource.state === 'loading' && <LoadingState label="Loading inventory…" />}
       {resource.state === 'error' && <InventoryFeedback error={resource.error} retry={refresh} />}
       {inventory && (inventory.items.length ? <InventoryTable items={inventory.items} categories={categoryNames} onDelete={showDelete} /> : (
         <div className="manager-state manager-empty">
           <PackageSearch size={32} strokeWidth={1.5} aria-hidden="true" />
           <h3>{filtering ? 'No matching products' : 'Your inventory is empty'}</h3>
+          <p>{filtering ? 'Change the search, category, or stock filter.' : 'Add a product to put it in your store catalogue.'}</p>
           {filtering ? <button type="button" className="manager-secondary" onClick={clearFilters}>Clear filters</button> :
             <Link className="manager-primary" to={addProductPath}><Plus size={18} aria-hidden="true" />Add a product</Link>}
         </div>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { Product } from '../lib/catalogue';
+import { shopLink, type Product } from '../lib/catalogue';
 import { ProductCard } from './ProductCard';
 import { CatalogueMessage, ProductSkeleton } from './ProductSkeleton';
 
@@ -31,7 +31,9 @@ export function FeaturedProducts({ items, status, category, selected, counts, ca
       {relatedOffers?.status === 'error' && <CatalogueMessage retry={relatedOffers.retry}>Offers for these results couldn’t load.</CatalogueMessage>}
       {loading && items.length === 0 && <ProductSkeleton />}
       {complete && !items.length && (
-        <CatalogueMessage>{category ? 'There are no featured products or offers to show in this category.' : 'No featured products are available right now.'}</CatalogueMessage>
+        <CatalogueMessage action={<Link className="button dark-button" to={shopLink()}>Browse the shop</Link>}>
+          {category ? 'There are no featured products or offers to show in this category.' : 'No featured products are available right now.'}
+        </CatalogueMessage>
       )}
       {items.length > 0 && (
         <div className="product-grid">

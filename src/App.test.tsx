@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
+import { MissingPage } from './components/RouteError';
 import { readBasket, reconcileBasket, serializeBasket, summarizeBasket, updateBasket } from './lib/cart';
 import { moveSlide, slides } from './components/Hero';
 import { FeaturedProducts } from './components/FeaturedProducts';
@@ -22,6 +23,7 @@ function renderPage(path: string) {
           <Route path="register" element={<Register />} />
           <Route path="forgot-password" element={<ForgotPassword />} />
           <Route path="reset-password" element={<ResetPassword />} />
+          <Route path="*" element={<MissingPage />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -67,6 +69,13 @@ describe('market preview', () => {
     expect(heroPhoto).toContain('srcSet=');
   });
 
+  it('shows a branded missing page with routes to the market and shop', () => {
+    const html = renderPage('/a-missing-page');
+    expect(html).toContain('Page not found');
+    expect(html).toContain('Back to the market');
+    expect(html).toContain('Browse the shop');
+    expect(html).not.toContain('Ask GreenBasket');
+  });
 
   it('keeps filtered results truthful when offers fail or are still loading', () => {
     function renderResults(status: 'error' | 'loading' | 'ready', items: typeof previewProducts = []) {

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, Banknote, ReceiptText } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Link, Navigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { AdminFeedback, AdminPagination } from '../../components/DashboardLayout';
+import { LoadingState } from '../../components/LoadingState';
 import type { Account } from '../../lib/auth-client';
 import {
   adminQuery, adminRequest, adminTransactionsPath, customerHistoryPage, formatOrderDate, transactionLabels,
@@ -81,7 +82,7 @@ function TransactionList({ accountId, status, page }: { accountId: string; statu
         </select>
       </label>
     </div>
-    {resource.state === 'loading' && <p className="manager-state" role="status">Loading transactions…</p>}
+    {resource.state === 'loading' && <LoadingState label="Loading transactions…" />}
     {resource.state === 'error' && <AdminFeedback error={resource.error} retry={refresh} />}
     {data && <div className="dashboard-panel manager-orders-panel">
       {data.items.length ? <>
@@ -92,6 +93,8 @@ function TransactionList({ accountId, status, page }: { accountId: string; statu
       </> : <div className="dashboard-empty">
         <ReceiptText size={28} aria-hidden="true" /><h2>{status ? 'No matching transactions' : 'No transactions yet'}</h2>
         <p>{status ? 'Choose a different payment status.' : 'Payments will appear here when customers place orders.'}</p>
+        {status && <Link className="manager-secondary" to={adminTransactionsPath}
+          onClick={() => heading.current?.focus({ preventScroll: true })}>Show all transactions</Link>}
       </div>}
       <AdminPagination page={page} count={totalPages} path={path} heading={heading} label="Transaction pages" />
     </div>}
@@ -130,7 +133,7 @@ function TransactionDetail({ accountId, id, query }: { accountId: string; id: st
     <header className="dashboard-hero"><div>
       <h1 id="admin-transaction-heading" ref={heading} tabIndex={-1}>Transaction details</h1>
     </div></header>
-    {resource.state === 'loading' && <p className="manager-state" role="status">Loading the transaction…</p>}
+    {resource.state === 'loading' && <LoadingState label="Loading the transaction…" layout="detail" />}
     {resource.state === 'error' && <AdminFeedback error={resource.error} retry={refresh} back={back} />}
     {resource.state === 'ready' && <TransactionSummary transaction={resource.data.transaction} />}
   </section>;

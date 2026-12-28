@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, ShoppingBag, Store } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
+import { LoadingState } from '../components/LoadingState';
 import { BasketQuantity, CartPhoto, lineIssue, OrderSummary } from '../components/OrderSummary';
 import type { CustomerContext } from '../components/ProtectedRoute';
 import { loginDestination } from '../lib/auth-client';
@@ -88,8 +89,8 @@ export function Cart() {
         {cart && cart.count > 0 && <p>Check out one store at a time.</p>}
       </header>
       {signedCart && <BasketFeedback basket={basket} />}
-      {(!signedCart || basket.busy || (!cart && !basket.error)) &&
-        <p className="basket-update" role="status">{cart ? 'Updating your basket…' : 'Loading your basket…'}</p>}
+      {!cart && (!signedCart || basket.busy || !basket.error) && <LoadingState label="Loading your basket…" layout="detail" />}
+      {cart && basket.busy && <p className="basket-update" role="status">Updating your basket…</p>}
       {cart && !cart.count && !basket.busy && (
         <section className="basket-empty-state">
           <ShoppingBag size={33} aria-hidden="true" />

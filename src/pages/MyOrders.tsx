@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import { useRef } from 'react';
 import { Link, Navigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { LoadingState } from '../components/LoadingState';
 import { OrderList } from '../components/OrderList';
 import type { Account } from '../lib/auth-client';
 import { customerHistoryPage, customerHistoryPath, useDashboardResource, type CustomerOrders } from '../lib/dashboard';
@@ -25,7 +26,7 @@ function CustomerHistory({ customerId }: { customerId: string }) {
         <div><h1 id="history-title" tabIndex={-1} ref={heading}>My orders</h1><p>Track deliveries and revisit past orders.</p></div>
         <Link className="button" to="/shop">Shop the market<ArrowRight size={18} aria-hidden="true" /></Link>
       </header>
-      {resource.state === 'loading' && <p className="manager-state" role="status">Loading your orders…</p>}
+      {resource.state === 'loading' && <LoadingState label="Loading your orders…" />}
       {resource.state === 'error' && <DashboardFeedback error={resource.error} retry={refresh} />}
       {data && <div className="dashboard-panel">
         {data.orders.length ? <>

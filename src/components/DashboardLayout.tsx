@@ -3,12 +3,14 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Suspense, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
 import { Link, Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { DashboardSidebar } from './DashboardSidebar';
+import { LoadingState } from './LoadingState';
 import { loginDestination, type Account } from '../lib/auth-client';
 import { OrderError } from '../lib/orders';
 import { bindInventoryScope, InventoryError, managerLoginDestination, storePath, useInventory, type ManagerStore } from '../lib/inventory';
 
 export function DashboardLayout() {
   const account = useOutletContext<Account>();
+  const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -16,7 +18,7 @@ export function DashboardLayout() {
       <DashboardSidebar key={account.user.id} role={account.dashboard} collapsed={collapsed}
         toggleCollapsed={() => setCollapsed((open) => !open)} />
       <div className="manager-content">
-        <Suspense fallback={<p className="manager-state" role="status">Loading dashboard page…</p>}>
+        <Suspense key={pathname} fallback={<LoadingState label="Loading dashboard page…" />}>
           <Outlet context={account} />
         </Suspense>
       </div>
@@ -41,7 +43,7 @@ function StoreGate({ managerId, storeId }: { managerId: string; storeId: string 
   return (
     <section className="manager-page">
       <h1>My Store</h1>
-      {resource.state === 'loading' ? <p className="manager-state" role="status">Loading your store…</p> :
+      {resource.state === 'loading' ? <LoadingState label="Loading your store…" /> :
         <InventoryFeedback error={failure} retry={refresh} />}
     </section>
   );

@@ -2,6 +2,7 @@ import { ArrowRight, Banknote, Boxes, CircleCheck, CircleOff, Clock3, Package, P
   ShoppingBag, Store, TriangleAlert, UserRoundCog, Users, XCircle } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
+import { LoadingState } from '../components/LoadingState';
 import { OrderList } from '../components/OrderList';
 import { loginDestination, type Account } from '../lib/auth-client';
 import { adminManagersPath, adminQuery, adminRequest, adminTransactionsPath, customerHistoryPath, formatOrderDate,
@@ -71,7 +72,7 @@ function CustomerOverview({ account }: { account: Account }) {
         <div><h1 id="customer-dashboard-title">Customer dashboard</h1><p>Welcome, {account.user.name}.</p></div>
         <Link className="button" to="/shop">Shop the market<ArrowRight size={18} aria-hidden="true" /></Link>
       </header>
-      {resource.state === 'loading' && <p className="manager-state" role="status">Loading your dashboard…</p>}
+      {resource.state === 'loading' && <LoadingState label="Loading your dashboard…" layout="overview" />}
       {resource.state === 'error' && <DashboardFeedback error={resource.error} retry={refresh} />}
       {resource.state === 'ready' && <>
         <dl className="dashboard-metrics" aria-label="All-time order counts">
@@ -190,7 +191,7 @@ function ManagerOverview({ account }: { account: Account }) {
           <Link className="manager-secondary" to={storePath}>Open My Store<ArrowRight size={17} aria-hidden="true" /></Link>
         </div>}
       </header>
-      {resource.state === 'loading' && <p className="manager-state" role="status">Loading your store dashboard…</p>}
+      {resource.state === 'loading' && <LoadingState label="Loading your store dashboard…" layout="overview" />}
       {resource.state === 'error' && <DashboardFeedback error={resource.error} retry={refresh} />}
       {dashboard && <ManagerDashboardData dashboard={dashboard} />}
     </section>
@@ -275,7 +276,7 @@ function AdminOverview({ account }: { account: Account }) {
       <header className="dashboard-hero">
         <div><h1 id="admin-dashboard-title">Admin dashboard</h1><p>Marketplace activity and account operations</p></div>
       </header>
-      {resource.state === 'loading' && <p className="manager-state" role="status">Loading the admin dashboard…</p>}
+      {resource.state === 'loading' && <LoadingState label="Loading the admin dashboard…" layout="overview" />}
       {resource.state === 'error' && (
         [403, 409].includes(resource.error.status) ? <div className="manager-state manager-error">
           <p role="alert">{resource.error.message}</p>

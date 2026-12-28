@@ -6,9 +6,58 @@
     <meta name="theme-color" content="#f8f6eb" />
     <meta name="description" content="Browse the GreenBasket market for seasonal produce, fresh fruit, and everyday staples." />
     <title>GreenBasket — The Fresh Market</title>
+    <style>
+      .startup-screen { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: #f8f6eb; color: #192e23; font: 500 1rem/1.5 system-ui, sans-serif; }
+      .startup-content { width: min(100%, 360px); text-align: center; }
+      .startup-mark { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 19px; background: #173b2c; color: #dafa70; }
+      .startup-screen h1 { margin: 0; font-size: 1.7rem; }
+      .startup-screen a { display: inline-grid; min-height: 44px; place-items: center; color: #173b2c; text-underline-offset: 4px; }
+      .startup-track { display: block; width: 76px; height: 4px; margin: 14px auto 0; border-radius: 4px; background: #cddba9; overflow: hidden; }
+      .startup-track::before { display: block; width: 38px; height: 100%; border-radius: inherit; background: #527a45; content: ''; }
+      @media (prefers-reduced-motion: no-preference) {
+        .startup-track::before { animation: startup-progress 1s ease-in-out infinite alternate; }
+        @keyframes startup-progress { to { transform: translateX(38px); } }
+      }
+    </style>
+    <script>
+      function showStartupFailure(event) {
+        const target = event.target;
+        if (target !== window && !(target instanceof HTMLScriptElement && target.type === 'module')) return;
+        const pending = document.getElementById('startup-pending');
+        const failure = document.getElementById('startup-failure');
+        if (!pending || !failure) return;
+        pending.hidden = true;
+        failure.hidden = false;
+        failure.querySelector('h1')?.focus();
+      }
+
+      window.addEventListener('error', showStartupFailure, true);
+      window.addEventListener('load', () => window.removeEventListener('error', showStartupFailure, true), { once: true });
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="startup-screen">
+        <div class="startup-content">
+          <span class="startup-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+              <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+            </svg>
+          </span>
+          <p id="startup-pending" role="status">Loading GreenBasket…<span class="startup-track" aria-hidden="true"></span></p>
+          <div id="startup-failure" hidden>
+            <h1 tabindex="-1">GreenBasket couldn’t start</h1>
+            <p>Open the market again to try loading a fresh page.</p>
+            <a href="/">Back to the market</a>
+          </div>
+          <noscript>
+            <style>#startup-pending { display: none; }</style>
+            <p>Enable JavaScript to use GreenBasket.</p>
+          </noscript>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

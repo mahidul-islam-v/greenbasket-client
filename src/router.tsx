@@ -1,8 +1,10 @@
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter } from 'react-router-dom';
-import { App, MissingPage } from './App';
+import { createBrowserRouter, useLocation } from 'react-router-dom';
+import { App } from './App';
 import { AdminRoute, DashboardLayout, ManagerStoreRoute } from './components/DashboardLayout';
+import { LoadingState } from './components/LoadingState';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { loadPage, MissingPage, RouteError } from './components/RouteError';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
@@ -14,22 +16,22 @@ import { AddProduct } from './pages/manager/AddProduct';
 import { EditProduct } from './pages/manager/EditProduct';
 import { MyStore } from './pages/manager/MyStore';
 
-const Dashboard = lazy(() => import('./pages/Dashboard').then(({ Dashboard }) => ({ default: Dashboard })));
-const ManageOrders = lazy(() => import('./pages/manager/ManageOrders').then(({ ManageOrders }) => ({ default: ManageOrders })));
-const Managers = lazy(() => import('./pages/admin/Managers').then(({ Managers }) => ({ default: Managers })));
-const Transactions = lazy(() => import('./pages/admin/Transactions').then(({ Transactions }) => ({ default: Transactions })));
-const MyOrders = lazy(() => import('./pages/MyOrders').then(({ MyOrders }) => ({ default: MyOrders })));
-const Profile = lazy(() => import('./pages/Profile').then(({ Profile }) => ({ default: Profile })));
-const Cart = lazy(() => import('./pages/Cart').then(({ Cart }) => ({ default: Cart })));
-const Checkout = lazy(() => import('./pages/Checkout').then(({ Checkout }) => ({ default: Checkout })));
-const OrderResult = lazy(() => import('./pages/OrderResult').then(({ OrderResult }) => ({ default: OrderResult })));
+const Dashboard = lazy(() => loadPage(import('./pages/Dashboard')).then(({ Dashboard }) => ({ default: Dashboard })));
+const ManageOrders = lazy(() => loadPage(import('./pages/manager/ManageOrders')).then(({ ManageOrders }) => ({ default: ManageOrders })));
+const Managers = lazy(() => loadPage(import('./pages/admin/Managers')).then(({ Managers }) => ({ default: Managers })));
+const Transactions = lazy(() => loadPage(import('./pages/admin/Transactions')).then(({ Transactions }) => ({ default: Transactions })));
+const MyOrders = lazy(() => loadPage(import('./pages/MyOrders')).then(({ MyOrders }) => ({ default: MyOrders })));
+const Profile = lazy(() => loadPage(import('./pages/Profile')).then(({ Profile }) => ({ default: Profile })));
+const Cart = lazy(() => loadPage(import('./pages/Cart')).then(({ Cart }) => ({ default: Cart })));
+const Checkout = lazy(() => loadPage(import('./pages/Checkout')).then(({ Checkout }) => ({ default: Checkout })));
+const OrderResult = lazy(() => loadPage(import('./pages/OrderResult')).then(({ OrderResult }) => ({ default: OrderResult })));
 
 function CustomerPage({ page = 'basket' }: { page?: 'basket' | 'checkout' | 'order' }) {
+  const { pathname } = useLocation();
   const Page = page === 'order' ? OrderResult : page === 'checkout' ? Checkout : Cart;
+  const label = page === 'basket' ? 'Loading your basket…' : page === 'checkout' ? 'Loading checkout…' : 'Loading your order…';
   return (
-    <Suspense fallback={<div className="shell basket-shell"><p className="basket-update" role="status">
-      {page === 'basket' ? 'Loading your basket…' : page === 'checkout' ? 'Loading checkout…' : 'Loading your order…'}
-    </p></div>}>
+    <Suspense key={pathname} fallback={<div className="shell basket-shell"><LoadingState label={label} layout="detail" /></div>}>
       <Page />
     </Suspense>
   );
@@ -39,6 +41,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <App />,
+    errorElement: <RouteError />,
     children: [
       { index: true, element: <Home /> },
       { path: 'shop', element: <Shop /> },

@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, CircleAlert, CircleCheck, Clock3, Store, XCircle
 import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { LoadingState } from '../components/LoadingState';
 import { OrderTimeline } from '../components/OrderList';
 import { OrderSummary } from '../components/OrderSummary';
 import type { CustomerContext } from '../components/ProtectedRoute';
@@ -218,7 +219,7 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
         {status === 401 ? <Link className="button basket-secondary" to={loginDestination(orderPath(id))}>Log in</Link> :
           status === 404 ? <Link className="button basket-secondary" to="/cart">Back to basket</Link> :
             <button type="button" className="button basket-secondary" onClick={checkAgain}>Try again</button>}
-      </div> : <p className="basket-update" role="status">Loading order…</p>}
+      </div> : <LoadingState label="Loading order…" layout="detail" />}
     </div>
   );
 

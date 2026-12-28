@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { imageAt, price, productLink, productPrice, savingsPercent, type Product } from '../lib/catalogue';
+import { imageAt, price, productLink, productPrice, savingsPercent, shopLink, type Product } from '../lib/catalogue';
 import { MarketImage } from './ProductCard';
 import { CatalogueMessage, ProductSkeleton } from './ProductSkeleton';
 
@@ -12,7 +12,11 @@ export function SpecialOffers({ items, status, retry }: { items: Product[]; stat
       </div>
       {status === 'loading' && <ProductSkeleton offers />}
       {status === 'error' && <CatalogueMessage retry={retry}>Special offers couldn’t load.</CatalogueMessage>}
-      {status === 'ready' && !items.length && <CatalogueMessage>There are no active offers right now.</CatalogueMessage>}
+      {status === 'ready' && !items.length && (
+        <CatalogueMessage action={<Link className="button dark-button" to={shopLink()}>Browse the shop</Link>}>
+          There are no active offers right now.
+        </CatalogueMessage>
+      )}
       {items.length > 0 && (
         <div className="offers-grid">
           {items.map((product) => {
