@@ -59,7 +59,7 @@ export function DashboardSidebar({ collapsed, role, toggleCollapsed }: {
   }
 
   return (
-    <aside className="manager-sidebar dashboard-sidebar">
+    <aside className="manager-sidebar dashboard-sidebar" data-role={role}>
       <div className="manager-sidebar-heading">
         <span className="manager-sidebar-label">{titles[role]}</span>
         <button type="button" className="manager-side-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}

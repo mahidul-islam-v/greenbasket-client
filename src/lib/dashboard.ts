@@ -25,6 +25,28 @@ export type ManagerDashboard = {
   lowStockProducts: { id: string; name: string; stock: number }[];
 };
 
+export type AdminDashboard = {
+  counts: { customers: number; managers: number; stores: number; products: number; orders: number; pending: number; delivered: number };
+  currency: 'BDT';
+  revenuePoisha: number;
+  days: { date: string; orders: number; revenuePoisha: number }[];
+  recentTransactions: { id: string; orderNumber: string; method: Order['paymentMethod']; amountPoisha: number; receivedAt: string }[];
+  awaitingManagers: { id: string; name: string; createdAt: string }[];
+  reviewPayments: { id: string; orderNumber: string | null; updatedAt: string }[];
+};
+
+export async function adminRequest<T>(path: string, accountId: string, signal: AbortSignal, options?: RequestInit): Promise<T> {
+  const headers = new Headers(options?.headers);
+  headers.set('X-GreenBasket-Account', accountId);
+  const response = await apiFetch('/api/v1/admin' + path, signal, { ...options, headers });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) {
+    throw new OrderError(response.status, typeof result?.code === 'string' ? result.code : '',
+      typeof result?.message === 'string' ? result.message : 'We couldn’t load the admin dashboard. Try again.');
+  }
+  return result as T;
+}
+
 export async function managerRequest<T>(path: string, managerId: string, signal: AbortSignal, options?: RequestInit): Promise<T> {
   const headers = new Headers(options?.headers);
   headers.set('X-GreenBasket-Manager', managerId);

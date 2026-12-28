@@ -1,18 +1,13 @@
 import { ArrowRight, Banknote, Boxes, CircleCheck, CircleOff, Clock3, Package, PackageCheck, Plus,
-  ShoppingBag, TriangleAlert, XCircle } from 'lucide-react';
-import { useId } from 'react';
+  ShoppingBag, Store, TriangleAlert, UserRoundCog, Users, XCircle } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import { OrderList } from '../components/OrderList';
 import { loginDestination, type Account } from '../lib/auth-client';
-import { customerHistoryPath, formatOrderDate, managerRequest, useDashboardResource,
-  managerOrderPath, managerOrdersPath, type ChartDay, type CustomerDashboard, type ManagerDashboard, type SalesDay } from '../lib/dashboard';
+import { adminRequest, customerHistoryPath, formatOrderDate, managerRequest, useDashboardResource,
+  managerOrderPath, managerOrdersPath, type AdminDashboard, type ChartDay, type CustomerDashboard, type ManagerDashboard, type SalesDay } from '../lib/dashboard';
 import { addProductPath, editProductPath, managerReturnPath, storePath } from '../lib/inventory';
 import type { OrderError } from '../lib/orders';
-
-const panels = {
-  'manager-pending': { title: 'Store Manager dashboard', description: 'Your store access is pending. Store tools are available once your account is activated and assigned a store.' },
-  admin: { title: 'Admin dashboard', description: 'Your account has administrator access.' },
-} as const;
 
 const metrics = [
   { key: 'total', label: 'Total orders', icon: Package },
@@ -113,18 +108,20 @@ const orderMetrics = [
 const salesNumber = new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const scaleNumber = new Intl.NumberFormat('en-BD');
 
-export function ManagerSalesChart({ days }: { days: SalesDay[] }) {
+function DashboardTrend({ days, heading, description, unit, disclosure, caption, column, format }: {
+  days: { date: string; value: number }[]; heading: string; description: ReactNode; unit: string;
+  disclosure: string; caption: string; column: string; format: (value: number) => string;
+}) {
   const title = useId();
   const summary = useId();
   const area = useId();
-  const periodSales = days.reduce((total, day) => total + day.salesPoisha, 0);
-  const highest = Math.max(0, ...days.map((day) => day.salesPoisha / 100));
+  const highest = Math.max(0, ...days.map(({ value }) => value));
   const interval = Math.max(1, highest / 4);
   const magnitude = 10 ** Math.floor(Math.log10(interval));
   const step = ([1, 2, 5, 10].find((factor) => factor * magnitude >= interval) ?? 10) * magnitude;
   const ticks = [4, 3, 2, 1, 0].map((factor) => factor * step);
-  const points = days.map(({ salesPoisha }, index) => [
-    index * 300 / Math.max(1, days.length - 1), 100 - salesPoisha / (4 * step),
+  const points = days.map(({ value }, index) => [
+    index * 300 / Math.max(1, days.length - 1), 100 - value * 25 / step,
   ]);
   const line = points.map(([x, y], index) => (index ? 'L' : 'M') + x + ',' + y).join(' ');
   const first = days[0];
@@ -133,12 +130,12 @@ export function ManagerSalesChart({ days }: { days: SalesDay[] }) {
   return (
     <section className="dashboard-panel dashboard-chart dashboard-sales-chart" aria-labelledby={title}>
       <div className="dashboard-panel-heading">
-        <h2 id={title}>Sales trend</h2>
+        <h2 id={title}>{heading}</h2>
         <span className="dashboard-scope">Last 30 days · Dhaka time</span>
       </div>
-      <p id={summary}><strong>BDT {salesNumber.format(periodSales / 100)}</strong> in paid merchandise sales over the last 30 days.</p>
+      <p id={summary}>{description}</p>
       <div className="dashboard-sales-graph">
-        <span className="dashboard-sales-unit" aria-hidden="true">BDT</span>
+        <span className="dashboard-sales-unit" aria-hidden="true">{unit}</span>
         <div className="dashboard-sales-scale" aria-hidden="true">
           {ticks.map((value) => <span key={value}>{scaleNumber.format(value)}</span>)}
         </div>
@@ -156,17 +153,25 @@ export function ManagerSalesChart({ days }: { days: SalesDay[] }) {
         </div>}
       </div>
       <details className="dashboard-chart-data">
-        <summary>View daily sales</summary>
+        <summary>{disclosure}</summary>
         <table>
-          <caption className="sr-only">Paid merchandise sales per day in Dhaka</caption>
-          <thead><tr><th scope="col">Date</th><th scope="col">Sales (BDT)</th></tr></thead>
-          <tbody>{days.map(({ date, salesPoisha }) => <tr key={date}><th scope="row">
+          <caption className="sr-only">{caption}</caption>
+          <thead><tr><th scope="col">Date</th><th scope="col">{column}</th></tr></thead>
+          <tbody>{days.map(({ date, value }) => <tr key={date}><th scope="row">
             <time dateTime={date}>{formatOrderDate(date)}</time>
-          </th><td>{salesNumber.format(salesPoisha / 100)}</td></tr>)}</tbody>
+          </th><td>{format(value)}</td></tr>)}</tbody>
         </table>
       </details>
     </section>
   );
+}
+
+export function ManagerSalesChart({ days }: { days: SalesDay[] }) {
+  const periodSales = days.reduce((total, day) => total + day.salesPoisha, 0);
+  return <DashboardTrend days={days.map(({ date, salesPoisha }) => ({ date, value: salesPoisha / 100 }))}
+    heading="Sales trend" unit="BDT" disclosure="View daily sales" caption="Paid merchandise sales per day in Dhaka"
+    column="Sales (BDT)" format={salesNumber.format}
+    description={<><strong>BDT {salesNumber.format(periodSales / 100)}</strong> in paid merchandise sales over the last 30 days.</>} />;
 }
 
 function ManagerOverview({ account }: { account: Account }) {
@@ -252,6 +257,98 @@ function ManagerDashboardData({ dashboard }: { dashboard: ManagerDashboard }) {
   </>;
 }
 
+const adminMetrics = [
+  { key: 'customers', label: 'Total customers', icon: Users },
+  { key: 'managers', label: 'Total managers', icon: UserRoundCog },
+  { key: 'stores', label: 'Total stores', icon: Store },
+  { key: 'products', label: 'Total products', icon: Boxes },
+  { key: 'orders', label: 'Total orders', icon: ShoppingBag },
+  { key: 'pending', label: 'Pending orders', icon: Clock3 },
+  { key: 'delivered', label: 'Delivered orders', icon: PackageCheck },
+] as const;
+
+function AdminOverview({ account }: { account: Account }) {
+  const { resource, refresh } = useDashboardResource<AdminDashboard>('/dashboard', account.user.id, adminRequest);
+  return (
+    <section className="manager-page dashboard-page admin-overview" aria-labelledby="admin-dashboard-title">
+      <header className="dashboard-hero">
+        <div><h1 id="admin-dashboard-title">Admin dashboard</h1><p>Marketplace activity and account operations</p></div>
+      </header>
+      {resource.state === 'loading' && <p className="manager-state" role="status">Loading the admin dashboard…</p>}
+      {resource.state === 'error' && (
+        [403, 409].includes(resource.error.status) ? <div className="manager-state manager-error">
+          <p role="alert">{resource.error.message}</p>
+          <a href="/dashboard" className="manager-secondary">Reload dashboard</a>
+        </div> : <DashboardFeedback error={resource.error} retry={refresh} />
+      )}
+      {resource.state === 'ready' && <AdminDashboardData dashboard={resource.data} />}
+    </section>
+  );
+}
+
+function AdminSummary({ heading, empty, children }: { heading: string; empty: string; children: ReactNode[] }) {
+  const title = useId();
+  return (
+    <section className="dashboard-panel admin-summary" aria-labelledby={title}>
+      <h2 id={title}>{heading}</h2>
+      {children.length ? <ul>{children}</ul> : <p className="dashboard-muted">{empty}</p>}
+    </section>
+  );
+}
+
+export function AdminDashboardData({ dashboard }: { dashboard: AdminDashboard }) {
+  const title = useId();
+  const { counts, days, revenuePoisha, recentTransactions, awaitingManagers, reviewPayments } = dashboard;
+  const period = days.reduce((sum, day) => ({ orders: sum.orders + day.orders, revenue: sum.revenue + day.revenuePoisha }), {
+    orders: 0, revenue: 0,
+  });
+  return <>
+    <section className="admin-metrics" aria-labelledby={title}>
+      <div className="dashboard-panel-heading"><h2 id={title}>Marketplace totals</h2><span className="dashboard-scope">All time</span></div>
+      <dl className="dashboard-metrics">
+        {adminMetrics.map(({ key, label, icon: Icon }) => <div key={key} data-metric={key}>
+          <dt><Icon size={18} aria-hidden="true" />{label}</dt>
+          <dd>{scaleNumber.format(counts[key])}</dd>
+        </div>)}
+        <div data-metric="revenue">
+          <dt><Banknote size={18} aria-hidden="true" />Total revenue</dt>
+          <dd className="dashboard-metric-sales"><span>BDT</span> {salesNumber.format(revenuePoisha / 100)}</dd>
+        </div>
+      </dl>
+    </section>
+    <div className="admin-trends">
+      <DashboardTrend days={days.map(({ date, orders }) => ({ date, value: orders }))}
+        heading="Order trend" unit="Orders" disclosure="View daily orders" caption="Orders placed per day in Dhaka"
+        column="Orders" format={scaleNumber.format}
+        description={<><strong>{scaleNumber.format(period.orders)} {period.orders === 1 ? 'order' : 'orders'}</strong> placed in this period.</>} />
+      <DashboardTrend days={days.map(({ date, revenuePoisha }) => ({ date, value: revenuePoisha / 100 }))}
+        heading="Revenue trend" unit="BDT" disclosure="View daily revenue" caption="Revenue received per day in Dhaka"
+        column="Revenue (BDT)" format={salesNumber.format}
+        description={<><strong>BDT {salesNumber.format(period.revenue / 100)}</strong> received from verified online payments and collected cash, including delivery.</>} />
+    </div>
+    <div className="admin-operations">
+      <AdminSummary heading="Recent payments received" empty="No payments received yet.">
+        {recentTransactions.map(({ id, orderNumber, method, amountPoisha, receivedAt }) => <li key={id}>
+          <div><strong>{orderNumber}</strong><span>{method === 'cod' ? 'Cash on delivery' : 'Online payment'}</span></div>
+          <div><strong>BDT {salesNumber.format(amountPoisha / 100)}</strong><time dateTime={receivedAt}>{formatOrderDate(receivedAt, 'short')}</time></div>
+        </li>)}
+      </AdminSummary>
+      <div className="admin-queues">
+        <AdminSummary heading="Managers awaiting activation" empty="No managers awaiting activation.">
+          {awaitingManagers.map(({ id, name, createdAt }) => <li key={id}>
+            <strong>{name}</strong><time dateTime={createdAt}>{formatOrderDate(createdAt)}</time>
+          </li>)}
+        </AdminSummary>
+        <AdminSummary heading="Payments needing review" empty="No payments needing review.">
+          {reviewPayments.map(({ id, orderNumber, updatedAt }) => <li key={id}>
+            <strong>{orderNumber ?? 'Order unavailable'}</strong><time dateTime={updatedAt}>{formatOrderDate(updatedAt, 'time')}</time>
+          </li>)}
+        </AdminSummary>
+      </div>
+    </div>
+  </>;
+}
+
 export function Dashboard() {
   const account = useOutletContext<Account>();
   const [params] = useSearchParams();
@@ -259,12 +356,12 @@ export function Dashboard() {
   if (target && account.dashboard === 'manager') return <Navigate replace to={target} />;
   if (account.dashboard === 'customer') return <CustomerOverview account={account} />;
   if (account.dashboard === 'manager') return <ManagerOverview key={account.user.id + ':' + account.storeId} account={account} />;
-  const panel = panels[account.dashboard];
+  if (account.dashboard === 'admin') return <AdminOverview account={account} />;
   return (
     <section className="manager-page dashboard-page">
       <header className="dashboard-hero">
-        <div><h1>{panel.title}</h1><p>{panel.description}</p></div>
-        {account.dashboard === 'manager-pending' && <Link className="button" to="/dashboard/profile">Edit profile<ArrowRight size={18} aria-hidden="true" /></Link>}
+        <div><h1>Store Manager dashboard</h1><p>Your store access is pending. Store tools are available once your account is activated and assigned a store.</p></div>
+        <Link className="button" to="/dashboard/profile">Edit profile<ArrowRight size={18} aria-hidden="true" /></Link>
       </header>
       <section className="dashboard-panel dashboard-details" id="details" aria-labelledby="details-title">
         <h2 id="details-title">Your account</h2>
