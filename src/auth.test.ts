@@ -24,11 +24,13 @@ describe('account form validation and redirect targets', () => {
     null, 'https://example.test/dashboard', '//example.test/dashboard', '/\\example.test/dashboard',
     '/dashboard/../login', '/dashboard%2f..%2flogin', '/login', '/api/auth/sign-out',
     '/cart/../login', '/checkout?store=a&store=b', '/checkout?store=%2F%2Felsewhere.test', '/products/../login', '/products/%2f%2fother.test', '/products/id/extra', '/products/id\n',
+    '/orders/../login', '/orders/012345678901234567890123?next=https://example.test',
   ])('falls back to the dashboard for an unsafe or unrelated target %j', (target) => {
     expect(safeAccountReturn(target)).toBe('/dashboard');
   });
 
-  it.each(['/cart', '/checkout?store=market_123'])('returns to a safe customer path %s', (path) => {
+  it.each(['/cart', '/checkout?store=market_123', '/orders/012345678901234567890123',
+    '/orders/478910ad-fc5a-4455-858d-df3f92121ebf'])('returns to a safe customer path %s', (path) => {
     expect(safeAccountReturn(path)).toBe(path);
     expect(new URL(loginDestination(path), 'https://market.test').searchParams.get('next')).toBe(path);
   });

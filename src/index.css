@@ -1191,6 +1191,17 @@ body:has(.shop-filter-dialog[open]) { overflow: hidden; }
 }
 .checkout-field input[aria-invalid="true"] { border-color: #a12e25; }
 .checkout-field input:focus-visible, .basket-remove:focus-visible { outline-offset: 2px; }
+.checkout-field-note { color: var(--muted); font-size: 14px; }
+.order-result-heading { margin-top: 15px; }
+.order-result-heading h1 { font-size: clamp(38px, 6.2vw, 68px); }
+.order-result-icon {
+  display: grid; width: 54px; height: 54px; place-items: center; border-radius: 16px;
+  background: #eef1df; color: #34533b; margin-bottom: 4px;
+}
+.order-result-review, .order-result-failed, .order-result-cancelled { background: #f5ebd7; color: #5b3a2a; }
+.order-result-details p svg { display: inline-block; vertical-align: text-bottom; margin-right: 7px; }
+.order-result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.order-result-actions .button { min-height: 44px; white-space: normal; }
 .checkout-payments { display: grid; gap: 8px; }
 .checkout-payment {
   display: flex; align-items: center; gap: 11px; min-height: 56px; padding: 9px 12px;

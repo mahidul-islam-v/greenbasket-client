@@ -1,8 +1,8 @@
 import { Banknote, CreditCard } from 'lucide-react';
+import type { Delivery, PaymentChoice } from '../lib/orders';
 
-export type Delivery = { name: string; phone: string; address: string };
+export type { Delivery, PaymentChoice } from '../lib/orders';
 export type DeliveryErrors = Partial<Record<keyof Delivery, string>>;
-export type PaymentChoice = 'cod' | 'sslcommerz';
 
 const controlCharacter = /[\u0000-\u001f\u007f]/;
 const fields = [
@@ -11,42 +11,60 @@ const fields = [
   { key: 'address', label: 'Delivery address', type: 'text', autoComplete: 'shipping street-address', maxLength: 240 },
 ] as const;
 
-export function validateDelivery(values: Delivery): { delivery: Delivery; errors: DeliveryErrors } {
-  const delivery = {
+const addressFields = [
+  { key: 'city', label: 'City', type: 'text', autoComplete: 'shipping address-level2', maxLength: 50 },
+  { key: 'postcode', label: 'Postal code', type: 'text', autoComplete: 'shipping postal-code', maxLength: 4 },
+] as const;
+
+function deliveryFields(payment: PaymentChoice) {
+  if (payment === 'cod') return fields;
+  return [...fields.map((field) => ({ ...field, maxLength: field.key === 'phone' ? 24 : 50 })), ...addressFields];
+}
+
+export function validateDelivery(values: Delivery, payment: PaymentChoice = 'cod'): { delivery: Delivery; errors: DeliveryErrors } {
+  const delivery: Delivery = {
     name: values.name.trim(), phone: values.phone.trim(), address: values.address.trim(),
+    ...(payment === 'sslcommerz' ? { city: values.city?.trim() ?? '', postcode: values.postcode?.trim() ?? '' } : {}),
   };
   const errors: DeliveryErrors = {};
-  for (const { key, label, maxLength } of fields) {
-    if (!delivery[key] || delivery[key].length > maxLength || controlCharacter.test(delivery[key])) {
+  for (const { key, label, maxLength } of deliveryFields(payment)) {
+    const text = delivery[key];
+    if (!text || text.length > maxLength || controlCharacter.test(text)) {
       errors[key] = `Enter a valid ${label.toLowerCase()}.`;
     }
   }
-  if (!errors.phone && !/^\+?\d{7,15}$/.test(delivery.phone.replace(/[\s()-]/g, ''))) errors.phone = 'Enter a phone number with 7 to 15 digits.';
+  if (!errors.phone && !/^\+?\d{7,15}$/.test(delivery.phone.replace(/[ ()-]/g, ''))) errors.phone = 'Enter a phone number with 7 to 15 digits.';
+  if (payment === 'sslcommerz' && !/^\d{4}$/.test(delivery.postcode ?? '')) errors.postcode = 'Enter a 4-digit postal code.';
   return { delivery, errors };
 }
 
-export function DeliveryForm({ values, errors, disabled, change }: {
+export function DeliveryForm({ values, errors, disabled, change, payment }: {
   values: Delivery;
   errors: DeliveryErrors;
   disabled: boolean;
   change: (field: keyof Delivery, value: string) => void;
+  payment: PaymentChoice;
 }) {
   return (
     <fieldset className="checkout-card checkout-fields" disabled={disabled}>
       <legend>Delivery details</legend>
-      {fields.map(({ key, label, type, autoComplete, maxLength }) => {
+      {deliveryFields(payment).map(({ key, label, type, autoComplete, maxLength }) => {
         const id = 'delivery-' + key;
         const error = errors[key];
         return (
           <div className={'checkout-field' + (key === 'address' ? ' checkout-field-wide' : '')} key={key}>
             <label htmlFor={id}>{label}</label>
             <input id={id} name={key} type={type} autoComplete={autoComplete} maxLength={maxLength}
-              value={values[key]} onChange={(event) => change(key, event.currentTarget.value)} required
+              inputMode={key === 'postcode' ? 'numeric' : undefined}
+              value={values[key] ?? ''} onChange={(event) => change(key, event.currentTarget.value)} required
               aria-invalid={error ? true : undefined} aria-describedby={error ? id + '-error' : undefined} />
             {error && <p id={id + '-error'} className="basket-line-issue">{error}</p>}
           </div>
         );
       })}
+      {payment === 'sslcommerz' && <p className="checkout-field-wide checkout-field-note">
+        SSLCommerz uses this Bangladesh delivery address and sends the payment receipt to your account email.
+      </p>}
     </fieldset>
   );
 }

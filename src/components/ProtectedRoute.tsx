@@ -65,7 +65,8 @@ export function ProtectedRoute({ product = false, customer = false }: { product?
   return (
     <div className="shell">
       <section className="utility-page account-status">
-        <h1>{product ? 'Product details' : customer ? (pathname === '/cart' ? 'Your basket' : 'Checkout') : 'Dashboard'}</h1>
+        <h1>{product ? 'Product details' : customer ?
+          (pathname === '/cart' ? 'Your basket' : pathname.startsWith('/orders/') ? 'Order status' : 'Checkout') : 'Dashboard'}</h1>
         {result.state === 'loading' ? <p role="status">Checking your account…</p> : (
           <>
             <p role="alert">{unavailableMessage}</p>

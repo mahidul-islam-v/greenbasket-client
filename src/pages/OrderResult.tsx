@@ -1,0 +1,203 @@
+import { ArrowRight, CircleAlert, CircleCheck, Clock3, Store } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { OrderSummary } from '../components/OrderSummary';
+import type { CustomerContext } from '../components/ProtectedRoute';
+import { loginDestination } from '../lib/auth-client';
+import { checkoutPath } from '../lib/cart';
+import { clearFinishedOrder, OrderError, orderPath, readOrder, readPayment, startPayment,
+  type Order, type Payment } from '../lib/orders';
+
+export function orderResultContent(order: Order, payment?: Payment) {
+  if (order.paymentMethod === 'cod') return {
+    kind: 'success', title: 'Order placed', message: 'Pay when your groceries arrive.',
+  };
+  const status = payment?.status ?? order.paymentStatus;
+  switch (status) {
+    case 'paid':
+      return { kind: 'success', title: 'Payment confirmed', message: 'Your order is confirmed and will be prepared for delivery.' };
+    case 'failed':
+      return { kind: 'failed', title: 'Payment failed', message: 'You can review your basket and try again.' };
+    case 'cancelled':
+      return { kind: 'cancelled', title: 'Payment cancelled', message: 'You can review your basket and start a new checkout.' };
+    case 'expired':
+      return { kind: 'cancelled', title: 'Payment session expired', message: 'The stock hold expired. Review your basket to try again.' };
+    case 'review':
+      return { kind: 'review', title: 'Payment under review', message: 'Your order is on hold while we check the payment.' };
+    default:
+      return { kind: 'pending', title: 'Payment pending', message: payment?.canContinue
+        ? 'Continue to SSLCommerz to pay for your order.'
+        : 'We’re checking your payment status. This page will update when we have a result.' };
+  }
+}
+
+function OrderResultPage({ id, account, basket }: CustomerContext & { id: string }) {
+  const customerId = account.user.id;
+  const [order, setOrder] = useState<Order>();
+  const [payment, setPayment] = useState<Payment>();
+  const [error, setError] = useState<Error>();
+  const [attempt, setAttempt] = useState(0);
+  const [checking, setChecking] = useState(true);
+  const [starting, setStarting] = useState(false);
+  const action = useRef<AbortController | undefined>(undefined);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const initialFocus = useRef(false);
+  const basketRefreshed = useRef(false);
+  const settled = order && (order.paymentMethod === 'cod' ||
+    ['paid', 'failed', 'cancelled', 'expired'].includes(payment?.status ?? order.paymentStatus));
+  const successful = order && (order.paymentMethod === 'cod' || (payment?.status ?? order.paymentStatus) === 'paid');
+
+  useEffect(() => () => action.current?.abort(), []);
+  useEffect(() => {
+    if (!order || initialFocus.current) return;
+    initialFocus.current = true;
+    heading.current?.focus();
+  }, [order]);
+  useEffect(() => {
+    if (order && settled) clearFinishedOrder(customerId, order.storeId, order.id, id);
+    if (successful && !basketRefreshed.current) {
+      basketRefreshed.current = true;
+      basket.retry();
+    }
+  }, [basket, customerId, id, order, settled, successful]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    async function checkPayment(current: Order) {
+      try {
+        const next = await readPayment(customerId, current, signal);
+        if (signal.aborted) return;
+        setPayment(next);
+        setError(undefined);
+        if (next.status === 'pending' || (next.status === 'review' && !next.needsReview)) {
+          timer = setTimeout(() => void checkPayment(current), 8000);
+        }
+      } catch (failure) {
+        if (!signal.aborted) setError(failure instanceof Error ? failure : new Error('Payment status is temporarily unavailable.'));
+      } finally {
+        if (!signal.aborted) setChecking(false);
+      }
+    }
+
+    async function load() {
+      try {
+        const current = await readOrder(customerId, id, signal);
+        if (signal.aborted) return;
+        setOrder(current);
+        setError(undefined);
+        if (current.paymentId) await checkPayment(current);
+      } catch (failure) {
+        if (!signal.aborted) setError(failure instanceof Error ? failure : new Error('The order couldn’t load. Try again.'));
+      } finally {
+        if (!signal.aborted) setChecking(false);
+      }
+    }
+
+    void load();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [attempt, customerId, id]);
+
+  function checkAgain() {
+    setChecking(true);
+    setError(undefined);
+    setAttempt((value) => value + 1);
+  }
+
+  async function continuePayment() {
+    if (!order || !payment?.canContinue || action.current) return;
+    const controller = new AbortController();
+    action.current = controller;
+    setStarting(true);
+    setError(undefined);
+    let leaving = false;
+    try {
+      const next = await startPayment(customerId, order, controller.signal);
+      if (controller.signal.aborted) return;
+      if (next.url) {
+        window.location.assign(next.url);
+        leaving = true;
+        return;
+      }
+      setPayment(next.payment);
+      checkAgain();
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure : new Error('We couldn’t open SSLCommerz. Try again.'));
+    } finally {
+      if (!leaving) {
+        action.current = undefined;
+        if (!controller.signal.aborted) setStarting(false);
+      }
+    }
+  }
+
+  const status = error instanceof OrderError ? error.status : undefined;
+  const canRetry = payment?.canRetry ?? (order?.paymentStatus === 'cancelled' || order?.paymentStatus === 'failed');
+  const errorMessage = status === 404 && order ? 'Payment status is temporarily unavailable.' : error?.message;
+
+  if (!order) return (
+    <div className="shell basket-shell">
+      <header className="basket-heading"><h1>Order status</h1></header>
+      {error ? <div className="basket-feedback">
+        <p role="alert">{errorMessage}</p>
+        {status === 401 ? <Link className="button basket-secondary" to={loginDestination(orderPath(id))}>Log in</Link> :
+          status === 404 ? <Link className="button basket-secondary" to="/cart">Back to basket</Link> :
+            <button type="button" className="button basket-secondary" onClick={checkAgain}>Try again</button>}
+      </div> : <p className="basket-update" role="status">Loading order…</p>}
+    </div>
+  );
+
+  const { kind, title, message } = orderResultContent(order, payment);
+  const Icon = kind === 'success' ? CircleCheck : kind === 'pending' ? Clock3 : CircleAlert;
+  return (
+    <div className="shell basket-shell">
+      <header className="basket-heading order-result-heading">
+        <span className={'order-result-icon order-result-' + kind}><Icon size={28} aria-hidden="true" /></span>
+        <h1 tabIndex={-1} ref={heading}>{title}</h1>
+        <p role="status">{message}</p>
+      </header>
+      {error && <p className="basket-feedback" role="alert">{errorMessage}</p>}
+      <div className="checkout-layout">
+        <section className="checkout-card checkout-review order-result-details" aria-labelledby="order-result-reference">
+          <div>
+            <h2 id="order-result-reference">Order {order.orderNumber}</h2>
+            <p><Store size={17} aria-hidden="true" />{order.storeName}</p>
+          </div>
+          <div>
+            <h3>Deliver to</h3>
+            <p>{order.delivery.name}<br />{order.delivery.address}
+              {order.delivery.city && <><br />{order.delivery.city} {order.delivery.postcode}</>}</p>
+            <p>{order.delivery.phone}</p>
+          </div>
+          <div className="order-result-actions">
+            {status === 401 && <Link className="button dark-button" to={loginDestination(orderPath(order.id))}>Log in</Link>}
+            {payment?.canContinue && <button type="button" className="button dark-button"
+              disabled={starting || checking} onClick={() => void continuePayment()}>
+              {starting ? 'Opening SSLCommerz…' : 'Continue to payment'}
+            </button>}
+            {canRetry && <Link className="button dark-button" to={checkoutPath(order.storeId)}>Review basket and retry</Link>}
+            {(error || kind === 'pending' || (kind === 'review' && !payment?.needsReview)) && status !== 401 &&
+              <button type="button" className="button basket-secondary" disabled={starting || checking} onClick={checkAgain}>
+                {checking ? 'Checking payment…' : 'Check payment status'}
+              </button>}
+            <Link className={'button ' + (kind === 'success' ? 'dark-button' : 'basket-secondary')} to="/shop">
+              Continue shopping<ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+        <OrderSummary summary={order} showLines title="Order summary" />
+      </div>
+    </div>
+  );
+}
+
+export function OrderResult() {
+  const context = useOutletContext<CustomerContext>();
+  const id = useParams().id ?? '';
+  return <OrderResultPage key={context.account.user.id + ':' + id} {...context} id={id} />;
+}

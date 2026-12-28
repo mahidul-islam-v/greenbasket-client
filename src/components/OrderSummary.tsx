@@ -46,7 +46,9 @@ export function BasketQuantity({ name, quantity, canIncrease, disabled, decrease
 }
 
 export function OrderSummary({ summary, showLines, children, title }: {
-  summary: Pick<CartGroup, 'lines' | 'subtotalPoisha' | 'savingsPoisha' | 'deliveryPoisha' | 'totalPoisha'>;
+  summary: Pick<CartGroup, 'subtotalPoisha' | 'savingsPoisha' | 'deliveryPoisha' | 'totalPoisha'> & {
+    lines: Pick<CartLine, 'productId' | 'imageUrl' | 'name' | 'quantity' | 'unit' | 'lineTotalPoisha'>[];
+  };
   showLines?: boolean;
   children?: ReactNode;
   title?: string;

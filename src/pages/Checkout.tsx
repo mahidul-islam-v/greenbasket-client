@@ -1,17 +1,21 @@
 import { ArrowLeft, ArrowRight, Store } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { DeliveryForm, PaymentChoices, paymentOptions, validateDelivery,
   type Delivery, type DeliveryErrors, type PaymentChoice } from '../components/DeliveryForm';
 import { OrderSummary } from '../components/OrderSummary';
 import type { CustomerContext } from '../components/ProtectedRoute';
 import { loginDestination } from '../lib/auth-client';
 import { CartError, checkoutPath, parseCheckoutStore, requestQuote, type CheckoutQuote } from '../lib/cart';
+import { clearPendingOrder, OrderError, orderPath, pendingOrderKey, readOrder, savePendingOrder, startPayment,
+  submitOrder, type Order, type OrderInput } from '../lib/orders';
 import { BasketFeedback } from './Cart';
 
 type Review = { quote: CheckoutQuote; delivery: Delivery; payment: PaymentChoice };
 
 function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId: string }) {
+  const navigate = useNavigate();
+  const customerId = account.user.id;
   const [delivery, setDelivery] = useState<Delivery>({
     name: account.user.name, phone: account.user.phone ?? '', address: account.user.address ?? '',
   });
@@ -20,6 +24,9 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
   const [failure, setFailure] = useState<CartError>();
   const [review, setReview] = useState<Review>();
   const [loading, setLoading] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const [pending, setPending] = useState(() => pendingOrderKey(customerId, storeId));
+  const submission = useRef<{ review: Review; key: string } | undefined>(undefined);
   const inFlight = useRef<AbortController | undefined>(undefined);
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -28,7 +35,8 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
   const cart = signedCart ? basket.cart : undefined;
   const group = cart?.groups.find((item) => item.storeId === storeId);
   const reviewed = review && group?.quoteId === review.quote.quoteId ? review : undefined;
-  const canReview = Boolean(group?.canCheckout && !basket.busy && !basket.error && !loading);
+  const canReview = Boolean(group?.canCheckout && !basket.busy && !basket.error && !loading && !placing);
+  const activeOrder = failure instanceof OrderError ? failure.orderId : undefined;
 
   useEffect(() => () => inFlight.current?.abort(), []);
   useEffect(() => { if (reviewed) reviewHeading.current?.focus(); }, [reviewed]);
@@ -41,12 +49,16 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
   async function makeReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canReview || !cart || !group?.quoteId || inFlight.current) return;
-    const validated = validateDelivery(delivery);
+    const validated = validateDelivery(delivery, payment);
     setErrors(validated.errors);
     const first = Object.keys(validated.errors)[0];
     if (first) {
       const field = form.current?.elements.namedItem(first);
       if (field instanceof HTMLElement) field.focus();
+      return;
+    }
+    if (payment === 'sslcommerz' && account.user.email.length > 50) {
+      setFailure(new CartError(422, '', 'SSLCommerz requires an account email with 50 characters or fewer. You can choose cash on delivery.'));
       return;
     }
     setFailure(undefined);
@@ -67,6 +79,72 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
     }
   }
 
+  async function confirmOrder() {
+    if (!reviewed || !canReview || inFlight.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    inFlight.current = controller;
+    setPlacing(true);
+    setFailure(undefined);
+    let order: Order | undefined;
+    let key: string | undefined;
+    let leaving = false;
+    try {
+      if (pending && submission.current?.review !== reviewed) {
+        try {
+          order = await readOrder(customerId, pending, signal);
+        } catch (error) {
+          if (!(error instanceof OrderError) || error.status !== 404) throw error;
+          clearPendingOrder(customerId, storeId, pending);
+          setPending(undefined);
+        }
+      }
+      if (!order) {
+        key = submission.current?.review === reviewed ? submission.current.key : crypto.randomUUID();
+        const { cartVersion, quoteId } = reviewed.quote;
+        const input: OrderInput = { storeId, cartVersion, quoteId, delivery: reviewed.delivery, paymentMethod: reviewed.payment };
+        submission.current = { review: reviewed, key };
+        savePendingOrder(customerId, storeId, key);
+        setPending(key);
+        order = await submitOrder(customerId, input, key, signal);
+      }
+      if (signal.aborted) return;
+      const savedKey = key ?? pending;
+      if (savedKey) savePendingOrder(customerId, storeId, savedKey, order.id);
+      if (order.paymentMethod === 'sslcommerz' && order.paymentStatus === 'unpaid') {
+        const { url } = await startPayment(customerId, order, signal);
+        if (signal.aborted) return;
+        if (url) {
+          window.location.assign(url);
+          leaving = true;
+          return;
+        }
+      }
+      leaving = true;
+      void navigate(orderPath(order.id), { replace: true });
+    } catch (error) {
+      if (signal.aborted) return;
+      if (order) {
+        leaving = true;
+        void navigate(orderPath(order.id), { replace: true });
+        return;
+      }
+      const message = error instanceof CartError ? error : new CartError(503, '', 'We couldn’t confirm whether your order was placed. Try again or check its status.');
+      setFailure(message);
+      if (key && (message.status < 500 || message.code === 'ONLINE_PAYMENT_UNAVAILABLE')) {
+        clearPendingOrder(customerId, storeId, key);
+        setPending(undefined);
+        submission.current = undefined;
+      }
+      if ([401, 403, 404, 409].includes(message.status)) basket.retry();
+    } finally {
+      if (!leaving) {
+        inFlight.current = undefined;
+        if (!signal.aborted) setPlacing(false);
+      }
+    }
+  }
+
   return (
     <div className="shell basket-shell">
       <Link className="detail-back" to="/cart"><ArrowLeft size={18} aria-hidden="true" />Back to basket</Link>
@@ -79,6 +157,10 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
         <p role="alert">{failure.message}</p>
         {failure.status === 401 && <Link className="button basket-secondary" to={loginDestination(checkoutPath(storeId))}>Log in</Link>}
       </div>}
+      {(activeOrder || (pending && !placing)) && <div className="basket-feedback basket-merge-notice">
+        <p>Check the status of your previous checkout.</p>
+        <Link className="button basket-secondary" to={orderPath(activeOrder ?? pending!)}>View order status</Link>
+      </div>}
       {(!signedCart || (!cart && !basket.error)) && <p className="basket-update" role="status">Loading your store basket…</p>}
       {cart && !group && <div className="basket-feedback">
         <p role="alert">This store has no items in your basket.</p>
@@ -90,31 +172,39 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
       </div>}
       {group && <div className="checkout-layout">
         {reviewed ? (
-          <section className="checkout-card checkout-review">
+          <section className="checkout-card checkout-review" aria-busy={placing}>
             <h2 ref={reviewHeading} tabIndex={-1}>Review your order</h2>
             <div>
               <h3>Deliver to</h3>
-              <p>{reviewed.delivery.name}<br />{reviewed.delivery.address}</p>
+              <p>{reviewed.delivery.name}<br />{reviewed.delivery.address}
+                {reviewed.delivery.city && <><br />{reviewed.delivery.city} {reviewed.delivery.postcode}</>}</p>
               <p>{reviewed.delivery.phone}</p>
             </div>
             <div>
               <h3>Payment method</h3>
               <p>{paymentOptions[reviewed.payment].label}</p>
             </div>
-            <button className="button basket-secondary" type="button" onClick={() => {
+            <button className="button basket-secondary" type="button" disabled={placing} onClick={() => {
               setReview(undefined);
+              setFailure(undefined);
               heading.current?.focus();
             }}>Edit delivery or payment</button>
           </section>
         ) : (
           <form id="checkout-form" className="checkout-form" ref={form} onSubmit={makeReview} noValidate aria-busy={loading}>
             {review && <p className="basket-feedback" role="status">Your basket has changed. Review the updated total.</p>}
-            <DeliveryForm values={delivery} errors={errors} disabled={loading} change={change} />
-            <PaymentChoices value={payment} disabled={loading} change={setPayment} />
+            <DeliveryForm values={delivery} errors={errors} disabled={loading} change={change} payment={payment} />
+            <PaymentChoices value={payment} disabled={loading} change={(choice) => {
+              setPayment(choice);
+              setErrors({});
+              setFailure(undefined);
+            }} />
           </form>
         )}
         <OrderSummary summary={reviewed?.quote ?? group} showLines title="Order summary">
-          {!reviewed && <button className="button dark-button" type="submit" form="checkout-form" disabled={!canReview}>
+          {reviewed ? <button className="button dark-button" type="button" disabled={!canReview} onClick={() => void confirmOrder()}>
+            {placing ? 'Placing order…' : 'Place Order'}<ArrowRight size={18} aria-hidden="true" />
+          </button> : <button className="button dark-button" type="submit" form="checkout-form" disabled={!canReview}>
             {loading ? 'Checking your basket…' : 'Review order'}<ArrowRight size={18} aria-hidden="true" />
           </button>}
         </OrderSummary>

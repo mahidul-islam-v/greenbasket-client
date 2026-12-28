@@ -17,13 +17,15 @@ import { MyStore } from './pages/manager/MyStore';
 
 const Cart = lazy(() => import('./pages/Cart').then(({ Cart }) => ({ default: Cart })));
 const Checkout = lazy(() => import('./pages/Checkout').then(({ Checkout }) => ({ default: Checkout })));
+const OrderResult = lazy(() => import('./pages/OrderResult').then(({ OrderResult }) => ({ default: OrderResult })));
 
-function CustomerPage({ checkout = false }: { checkout?: boolean }) {
+function CustomerPage({ page = 'basket' }: { page?: 'basket' | 'checkout' | 'order' }) {
+  const Page = page === 'order' ? OrderResult : page === 'checkout' ? Checkout : Cart;
   return (
     <Suspense fallback={<div className="shell basket-shell"><p className="basket-update" role="status">
-      {checkout ? 'Loading checkout…' : 'Loading your basket…'}
+      {page === 'basket' ? 'Loading your basket…' : page === 'checkout' ? 'Loading checkout…' : 'Loading your order…'}
     </p></div>}>
-      {checkout ? <Checkout /> : <Cart />}
+      <Page />
     </Suspense>
   );
 }
@@ -63,7 +65,8 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute customer />,
         children: [
           { path: 'cart', element: <CustomerPage /> },
-          { path: 'checkout', element: <CustomerPage checkout /> },
+          { path: 'checkout', element: <CustomerPage page="checkout" /> },
+          { path: 'orders/:id', element: <CustomerPage page="order" /> },
         ],
       },
       { path: '*', element: <MissingPage /> },

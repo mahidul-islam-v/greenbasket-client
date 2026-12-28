@@ -1,0 +1,139 @@
+import { apiFetch } from './auth-client';
+import { CartError, type CartLine, type CheckoutQuote } from './cart';
+
+export type Delivery = { name: string; phone: string; address: string; city?: string; postcode?: string };
+export type PaymentChoice = 'cod' | 'sslcommerz';
+export type OrderInput = Pick<CheckoutQuote, 'storeId' | 'cartVersion' | 'quoteId'> & {
+  paymentMethod: PaymentChoice;
+  delivery: Delivery;
+};
+export type Order = Pick<CheckoutQuote, 'storeId' | 'storeName' | 'currency' | 'subtotalPoisha' |
+  'savingsPoisha' | 'deliveryPoisha' | 'totalPoisha'> & {
+  id: string; orderNumber: string; paymentMethod: PaymentChoice; delivery: Delivery;
+  paymentStatus: 'unpaid' | 'paid' | 'failed' | 'cancelled' | 'review';
+  fulfillmentStatus: 'awaiting-payment' | 'pending' | 'payment-review' | 'cancelled';
+  lines: Pick<CartLine, 'productId' | 'name' | 'imageUrl' | 'quantity' | 'unit' | 'lineTotalPoisha'>[];
+  paymentId?: string;
+};
+export type Payment = {
+  id: string; orderId: string; status: 'pending' | 'paid' | 'failed' | 'cancelled' | 'expired' | 'review';
+  canContinue: boolean; canRetry: boolean; needsReview: boolean;
+};
+
+const idPattern = /^[a-f\d]{24}$/;
+const keyPattern = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+const safeError = 'We couldn’t check your order right now. Try again.';
+
+export function validOrderRouteId(id: string) {
+  return idPattern.test(id) || keyPattern.test(id);
+}
+
+export function orderPath(id: string) {
+  return '/orders/' + id;
+}
+
+export class OrderError extends CartError {
+  constructor(status: number, code: string, message: string, readonly orderId?: string) {
+    super(status, code, message);
+  }
+}
+
+async function orderRequest<T>(path: string, customerId: string, signal: AbortSignal, data?: object, key?: string): Promise<T> {
+  const headers = new Headers({ 'X-GreenBasket-Customer': customerId });
+  if (data) headers.set('Content-Type', 'application/json');
+  if (key) headers.set('Idempotency-Key', key);
+  const response = await apiFetch('/api/v1' + path, signal, { method: data ? 'POST' : 'GET', headers,
+    body: data ? JSON.stringify(data) : undefined });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) {
+    throw new OrderError(response.status, typeof result?.code === 'string' ? result.code : '',
+      typeof result?.message === 'string' ? result.message : safeError,
+      typeof result?.orderId === 'string' && idPattern.test(result.orderId) ? result.orderId : undefined);
+  }
+  return result as T;
+}
+
+function checkOrder(order: Order | undefined, id?: string) {
+  if (!order || !idPattern.test(order.id) || (id && idPattern.test(id) && order.id !== id) ||
+      !order.orderNumber || !Array.isArray(order.lines) || !Number.isSafeInteger(order.totalPoisha)) {
+    throw new OrderError(503, '', safeError);
+  }
+  return order;
+}
+
+export async function submitOrder(customerId: string, input: OrderInput, key: string, signal: AbortSignal) {
+  const { order } = await orderRequest<{ order: Order }>('/orders', customerId, signal, input, key);
+  return checkOrder(order);
+}
+
+export async function readOrder(customerId: string, id: string, signal: AbortSignal) {
+  if (!validOrderRouteId(id)) throw new OrderError(404, 'ORDER_NOT_FOUND', 'Order not found.');
+  const { order } = await orderRequest<{ order: Order }>(orderPath(id), customerId, signal);
+  return checkOrder(order, id);
+}
+
+export async function readPayment(customerId: string, order: Order, signal: AbortSignal) {
+  if (!order.paymentId || !idPattern.test(order.paymentId)) throw new OrderError(503, '', safeError);
+  const { payment } = await orderRequest<{ payment: Payment }>('/payments/' + order.paymentId + '/status', customerId, signal);
+  if (payment?.id !== order.paymentId || payment.orderId !== order.id) throw new OrderError(503, '', safeError);
+  return payment;
+}
+
+export function hostedPaymentUrl(value: unknown) {
+  if (typeof value !== 'string') return;
+  try {
+    const url = new URL(value);
+    if (['https://sandbox.sslcommerz.com', 'https://securepay.sslcommerz.com'].includes(url.origin) &&
+        !url.username && !url.password && url.pathname.startsWith('/gwprocess/')) return url.href;
+  } catch {
+    return;
+  }
+}
+
+export async function startPayment(customerId: string, order: Order, signal: AbortSignal) {
+  const { payment, gatewayUrl } = await orderRequest<{ payment: Payment; gatewayUrl?: unknown }>(
+    '/payments/sslcommerz/initiate', customerId, signal, { orderId: order.id });
+  if (payment?.id !== order.paymentId || payment.orderId !== order.id) throw new OrderError(503, '', safeError);
+  return { payment, url: hostedPaymentUrl(gatewayUrl) };
+}
+
+function journalKey(customerId: string, storeId: string) {
+  return 'greenbasket-checkout-v1:' + encodeURIComponent(customerId) + ':' + encodeURIComponent(storeId);
+}
+
+function readJournal(customerId: string, storeId: string) {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(journalKey(customerId, storeId)) ?? 'null');
+    if (typeof value?.key === 'string' && keyPattern.test(value.key)) {
+      return { key: value.key as string, orderId: typeof value.orderId === 'string' ? value.orderId as string : undefined };
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+export function pendingOrderKey(customerId: string, storeId: string) {
+  return readJournal(customerId, storeId)?.key;
+}
+
+export function savePendingOrder(customerId: string, storeId: string, key: string, orderId?: string) {
+  try {
+    sessionStorage.setItem(journalKey(customerId, storeId), JSON.stringify({ key, orderId }));
+  } catch {
+    // The active form still retains the key if browser storage is unavailable.
+  }
+}
+
+export function clearFinishedOrder(customerId: string, storeId: string, orderId: string, lookupId: string) {
+  const journal = readJournal(customerId, storeId);
+  if (journal && (journal.orderId === orderId || journal.key === lookupId)) clearPendingOrder(customerId, storeId, journal.key);
+}
+
+export function clearPendingOrder(customerId: string, storeId: string, key: string) {
+  if (pendingOrderKey(customerId, storeId) !== key) return;
+  try {
+    sessionStorage.removeItem(journalKey(customerId, storeId));
+  } catch {
+    // Recovery remains available while the browser keeps the key.
+  }
+}
