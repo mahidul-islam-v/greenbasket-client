@@ -1,21 +1,21 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, useLocation } from 'react-router-dom';
 import { App } from './App';
 import { AdminRoute, DashboardLayout, ManagerStoreRoute } from './components/DashboardLayout';
 import { LoadingState } from './components/LoadingState';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { loadPage, MissingPage, RouteError } from './components/RouteError';
-import { ForgotPassword } from './pages/ForgotPassword';
 import { Home } from './pages/Home';
-import { Login } from './pages/Login';
 import { ProductDetails } from './pages/ProductDetails';
-import { Register } from './pages/Register';
-import { ResetPassword } from './pages/ResetPassword';
 import { Shop } from './pages/Shop';
-import { AddProduct } from './pages/manager/AddProduct';
-import { EditProduct } from './pages/manager/EditProduct';
-import { MyStore } from './pages/manager/MyStore';
 
+const ForgotPassword = lazy(() => loadPage(import('./pages/ForgotPassword')).then(({ ForgotPassword }) => ({ default: ForgotPassword })));
+const Login = lazy(() => loadPage(import('./pages/Login')).then(({ Login }) => ({ default: Login })));
+const Register = lazy(() => loadPage(import('./pages/Register')).then(({ Register }) => ({ default: Register })));
+const ResetPassword = lazy(() => loadPage(import('./pages/ResetPassword')).then(({ ResetPassword }) => ({ default: ResetPassword })));
+const AddProduct = lazy(() => loadPage(import('./pages/manager/AddProduct')).then(({ AddProduct }) => ({ default: AddProduct })));
+const EditProduct = lazy(() => loadPage(import('./pages/manager/EditProduct')).then(({ EditProduct }) => ({ default: EditProduct })));
+const MyStore = lazy(() => loadPage(import('./pages/manager/MyStore')).then(({ MyStore }) => ({ default: MyStore })));
 const Dashboard = lazy(() => loadPage(import('./pages/Dashboard')).then(({ Dashboard }) => ({ default: Dashboard })));
 const ManageOrders = lazy(() => loadPage(import('./pages/manager/ManageOrders')).then(({ ManageOrders }) => ({ default: ManageOrders })));
 const Managers = lazy(() => loadPage(import('./pages/admin/Managers')).then(({ Managers }) => ({ default: Managers })));
@@ -25,6 +25,15 @@ const Profile = lazy(() => loadPage(import('./pages/Profile')).then(({ Profile }
 const Cart = lazy(() => loadPage(import('./pages/Cart')).then(({ Cart }) => ({ default: Cart })));
 const Checkout = lazy(() => loadPage(import('./pages/Checkout')).then(({ Checkout }) => ({ default: Checkout })));
 const OrderResult = lazy(() => loadPage(import('./pages/OrderResult')).then(({ OrderResult }) => ({ default: OrderResult })));
+
+function AccountPage({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return (
+    <Suspense key={pathname} fallback={<div className="shell auth-shell"><LoadingState label="Loading account page…" /></div>}>
+      {children}
+    </Suspense>
+  );
+}
 
 function CustomerPage({ page = 'basket' }: { page?: 'basket' | 'checkout' | 'order' }) {
   const { pathname } = useLocation();
@@ -45,10 +54,10 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Home /> },
       { path: 'shop', element: <Shop /> },
-      { path: 'login', element: <Login /> },
-      { path: 'register', element: <Register /> },
-      { path: 'forgot-password', element: <ForgotPassword /> },
-      { path: 'reset-password', element: <ResetPassword /> },
+      { path: 'login', element: <AccountPage><Login /></AccountPage> },
+      { path: 'register', element: <AccountPage><Register /></AccountPage> },
+      { path: 'forgot-password', element: <AccountPage><ForgotPassword /></AccountPage> },
+      { path: 'reset-password', element: <AccountPage><ResetPassword /></AccountPage> },
       { element: <ProtectedRoute product />, children: [{ path: 'products/:id', element: <ProductDetails /> }] },
       {
         element: <ProtectedRoute />,
