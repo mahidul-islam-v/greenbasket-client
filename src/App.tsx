@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { ArrowRight, ShoppingBag, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { ArrowRight, MessageCircle, ShoppingBag, X } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Footer } from './components/Footer';
@@ -14,6 +14,7 @@ import { useBasket, type BasketContext as ActiveBasket, type MergeAdjustment } f
 export type BasketContext = Pick<ActiveBasket, 'adjustBasket' | 'counts' | 'refreshBasket'>;
 
 const homepageSections = new Set(['shop', 'categories', 'offers', 'benefits', 'how-it-works']);
+const GroceryAssistant = lazy(() => import('./components/GroceryAssistant'));
 
 const mergeReasons: Record<MergeAdjustment['reason'], string> = {
   unavailable: 'No longer available',
@@ -40,6 +41,12 @@ export function App() {
   const session = authClient.useSession();
   const user = session.data?.user;
   const role = user && 'role' in user ? user.role : undefined;
+  const canAsk = role !== 'admin' && role !== 'store-manager' &&
+    (location.pathname === '/' || /^\/(?:shop|products\/[a-z\d_-]+)\/?$/i.test(location.pathname));
+  const assistantOwner = user ? 'customer:' + user.id : 'guest';
+  const [assistant, setAssistant] = useState<{ owner: string; route: string }>();
+  const assistantLoaded = canAsk && assistant?.owner === assistantOwner;
+  const assistantOpen = assistantLoaded && assistant.route === location.key;
   const page = location.pathname === '/cart' || location.pathname === '/checkout' ? location.pathname : '';
   const basket = useBasket(user
     ? role === 'store-manager' || role === 'admin' ? { state: 'restricted' } : { state: 'customer', id: user.id }
@@ -64,6 +71,13 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location.key, location.hash, location.pathname]);
 
+  useEffect(() => {
+    setAssistant((current) => {
+      if (!canAsk || current?.owner !== assistantOwner) return undefined;
+      return current.route && current.route !== location.key ? { ...current, route: '' } : current;
+    });
+  }, [assistantOwner, canAsk, location.key]);
+
   function dismissNotice(id: string) {
     const next = [...reviewed, id];
     setReviewed(next);
@@ -83,7 +97,7 @@ export function App() {
     <>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Navbar count={basket.count} openBasket={() => dialog.current?.showModal()}
-        onSignOut={() => { close(); basket.signedOut(); }} />
+        onSignOut={() => { close(); setAssistant(undefined); basket.signedOut(); }} />
       <main id="main-content" tabIndex={-1}>
         {noticeId && !reviewed.includes(noticeId) && basket.adjustments && basket.adjustments.length > 0 && (
           <div className="shell basket-merge-feedback">
@@ -99,7 +113,17 @@ export function App() {
         <Outlet context={basket} />
       </main>
       <Footer />
-      <Toaster position="bottom-right" richColors />
+      {canAsk && <button className="assistant-toggle" type="button" aria-label="Ask GreenBasket" aria-haspopup="dialog"
+        onClick={() => setAssistant({ owner: assistantOwner, route: location.key })}>
+        <MessageCircle size={19} aria-hidden="true" />Ask GreenBasket
+      </button>}
+      <Toaster position="bottom-right" richColors
+        offset={canAsk ? { bottom: 'calc(82px + env(safe-area-inset-bottom))', right: 22 } : undefined}
+        mobileOffset={canAsk ? { bottom: 'calc(76px + env(safe-area-inset-bottom))', left: 16, right: 16 } : undefined} />
+      {assistantLoaded && <Suspense key={assistantOwner} fallback={<span className="sr-only" role="status">Opening the grocery assistant…</span>}>
+        <GroceryAssistant open={assistantOpen} search={/^\/shop\/?$/i.test(location.pathname) ? location.search : undefined}
+          onClose={() => setAssistant({ owner: assistantOwner, route: '' })} />
+      </Suspense>}
       <span className="sr-only" aria-live="polite">{basket.count} {basket.count === 1 ? 'item' : 'items'} in your basket</span>
       <dialog className="cart-dialog" ref={dialog} onClick={closeByBackdrop} aria-labelledby="basket-title">
         <div className="cart-panel">

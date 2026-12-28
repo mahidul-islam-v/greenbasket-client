@@ -40,6 +40,10 @@ describe('market preview', () => {
     expect(html).toContain('href="/shop"');
     expect(html).toContain('id="shop"');
     expect(html).toContain('aria-label="Basket, 0 items"');
+    expect(html).toContain('Ask GreenBasket');
+    expect(html.slice(0, html.indexOf('</header>'))).not.toContain('Ask GreenBasket');
+    expect(html).not.toContain('Powered by Gemini');
+    expect(html).not.toContain('Your grocery question');
     expect(html).toContain('aria-label="Loading categories"');
     expect(html).toContain('aria-label="Loading products"');
     expect(html).toContain('aria-label="Loading offers"');
@@ -79,6 +83,7 @@ describe('market preview', () => {
   });
   it('renders login and password recovery actions', () => {
     const html = renderPage('/login');
+    expect(html).not.toContain('Ask GreenBasket');
     expect(html).toContain('>Log in</h1>');
     expect(html).toContain('autoComplete="current-password"');
     expect(html).toContain('aria-label="Show password"');
