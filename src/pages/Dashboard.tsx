@@ -4,7 +4,8 @@ import { useId, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import { OrderList } from '../components/OrderList';
 import { loginDestination, type Account } from '../lib/auth-client';
-import { adminRequest, customerHistoryPath, formatOrderDate, managerRequest, useDashboardResource,
+import { adminManagersPath, adminQuery, adminRequest, adminTransactionsPath, customerHistoryPath, formatOrderDate,
+  managerRequest, transactionPath, useDashboardResource,
   managerOrderPath, managerOrdersPath, type AdminDashboard, type ChartDay, type CustomerDashboard, type ManagerDashboard, type SalesDay } from '../lib/dashboard';
 import { addProductPath, editProductPath, managerReturnPath, storePath } from '../lib/inventory';
 import type { OrderError } from '../lib/orders';
@@ -286,12 +287,15 @@ function AdminOverview({ account }: { account: Account }) {
   );
 }
 
-function AdminSummary({ heading, empty, children }: { heading: string; empty: string; children: ReactNode[] }) {
+function AdminSummary({ heading, empty, link, children }: {
+  heading: string; empty: string; link: { to: string; label: string }; children: ReactNode[];
+}) {
   const title = useId();
   return (
     <section className="dashboard-panel admin-summary" aria-labelledby={title}>
       <h2 id={title}>{heading}</h2>
       {children.length ? <ul>{children}</ul> : <p className="dashboard-muted">{empty}</p>}
+      <Link className="manager-order-link admin-summary-link" to={link.to}>{link.label}<ArrowRight size={16} aria-hidden="true" /></Link>
     </section>
   );
 }
@@ -327,21 +331,28 @@ export function AdminDashboardData({ dashboard }: { dashboard: AdminDashboard })
         description={<><strong>BDT {salesNumber.format(period.revenue / 100)}</strong> received from verified online payments and collected cash, including delivery.</>} />
     </div>
     <div className="admin-operations">
-      <AdminSummary heading="Recent payments received" empty="No payments received yet.">
+      <AdminSummary heading="Recent payments received" empty="No payments received yet."
+        link={{ to: adminTransactionsPath + '?status=paid', label: 'View received payments' }}>
         {recentTransactions.map(({ id, orderNumber, method, amountPoisha, receivedAt }) => <li key={id}>
           <div><strong>{orderNumber}</strong><span>{method === 'cod' ? 'Cash on delivery' : 'Online payment'}</span></div>
           <div><strong>BDT {salesNumber.format(amountPoisha / 100)}</strong><time dateTime={receivedAt}>{formatOrderDate(receivedAt, 'short')}</time></div>
         </li>)}
       </AdminSummary>
       <div className="admin-queues">
-        <AdminSummary heading="Managers awaiting activation" empty="No managers awaiting activation.">
+        <AdminSummary heading="Managers awaiting activation" empty="No managers awaiting activation."
+          link={{ to: adminManagersPath + '?status=inactive', label: 'View inactive managers' }}>
           {awaitingManagers.map(({ id, name, createdAt }) => <li key={id}>
-            <strong>{name}</strong><time dateTime={createdAt}>{formatOrderDate(createdAt)}</time>
+            <Link className="manager-order-link" to={adminManagersPath + adminQuery({ search: /^[a-f\d]{24}$/.test(id) ? id : name })}>
+              {name}
+            </Link><time dateTime={createdAt}>{formatOrderDate(createdAt)}</time>
           </li>)}
         </AdminSummary>
-        <AdminSummary heading="Payments needing review" empty="No payments needing review.">
+        <AdminSummary heading="Payments needing review" empty="No payments needing review."
+          link={{ to: adminTransactionsPath + '?status=review', label: 'View payments under review' }}>
           {reviewPayments.map(({ id, orderNumber, updatedAt }) => <li key={id}>
-            <strong>{orderNumber ?? 'Order unavailable'}</strong><time dateTime={updatedAt}>{formatOrderDate(updatedAt, 'time')}</time>
+            <Link className="manager-order-link" to={/^[a-f\d]{24}$/.test(id) ? transactionPath(id, '?status=review') :
+              adminTransactionsPath + '?status=review'}>{orderNumber ?? 'Order unavailable'}</Link>
+            <time dateTime={updatedAt}>{formatOrderDate(updatedAt, 'time')}</time>
           </li>)}
         </AdminSummary>
       </div>

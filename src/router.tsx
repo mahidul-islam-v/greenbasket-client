@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { App, MissingPage } from './App';
-import { DashboardLayout, ManagerStoreRoute } from './components/DashboardLayout';
+import { AdminRoute, DashboardLayout, ManagerStoreRoute } from './components/DashboardLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { Home } from './pages/Home';
@@ -16,6 +16,8 @@ import { MyStore } from './pages/manager/MyStore';
 
 const Dashboard = lazy(() => import('./pages/Dashboard').then(({ Dashboard }) => ({ default: Dashboard })));
 const ManageOrders = lazy(() => import('./pages/manager/ManageOrders').then(({ ManageOrders }) => ({ default: ManageOrders })));
+const Managers = lazy(() => import('./pages/admin/Managers').then(({ Managers }) => ({ default: Managers })));
+const Transactions = lazy(() => import('./pages/admin/Transactions').then(({ Transactions }) => ({ default: Transactions })));
 const MyOrders = lazy(() => import('./pages/MyOrders').then(({ MyOrders }) => ({ default: MyOrders })));
 const Profile = lazy(() => import('./pages/Profile').then(({ Profile }) => ({ default: Profile })));
 const Cart = lazy(() => import('./pages/Cart').then(({ Cart }) => ({ default: Cart })));
@@ -55,6 +57,13 @@ export const router = createBrowserRouter([
             { path: 'profile', element: <Profile /> },
             { path: 'orders', element: <MyOrders /> },
             { path: 'manage-orders/:id?', element: <ManageOrders /> },
+            {
+              element: <AdminRoute />,
+              children: [
+                { path: 'managers', element: <Managers /> },
+                { path: 'transactions/:id?', element: <Transactions /> },
+              ],
+            },
             {
               path: 'my-store',
               element: <ManagerStoreRoute />,

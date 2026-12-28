@@ -1,8 +1,9 @@
-import { LayoutDashboard, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, ShoppingBag,
-  ShoppingCart, Store, UserRound, X } from 'lucide-react';
+import { Banknote, LayoutDashboard, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, ShoppingBag,
+  ShoppingCart, Store, UserRound, UserRoundCog, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import type { Account } from '../lib/auth-client';
+import { adminManagersPath, adminTransactionsPath } from '../lib/dashboard';
 import { addProductPath, managerOrdersPath, storePath } from '../lib/inventory';
 
 const overview = { path: '/dashboard', label: 'Overview', icon: LayoutDashboard };
@@ -13,7 +14,8 @@ const links = {
   manager: [overview, { path: managerOrdersPath, label: 'Manage Orders', icon: Package }, { path: storePath, label: 'My Store', icon: Store },
     { path: addProductPath, label: 'Add product', icon: Plus }, profile],
   'manager-pending': [overview, profile],
-  admin: [overview, profile],
+  admin: [overview, { path: adminManagersPath, label: 'Managers', icon: UserRoundCog },
+    { path: adminTransactionsPath, label: 'Transactions', icon: Banknote }, profile],
 };
 
 const titles = {
@@ -48,7 +50,7 @@ export function DashboardSidebar({ collapsed, role, toggleCollapsed }: {
     return (
       <nav id={mobile ? undefined : desktopId} className="manager-side-links" aria-label={label}>
         {links[role].map(({ path, label, icon: Icon }) => (
-          <NavLink to={path} key={path} end={path !== managerOrdersPath && (path !== storePath || !inProductEdit)}
+          <NavLink to={path} key={path} end={path !== managerOrdersPath && path !== adminTransactionsPath && (path !== storePath || !inProductEdit)}
             onClick={mobile ? () => drawer.current?.close() : undefined}
             aria-label={label} title={!mobile && collapsed ? label : undefined}>
             <Icon size={19} aria-hidden="true" /><span>{label}</span>

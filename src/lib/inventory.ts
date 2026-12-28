@@ -79,12 +79,40 @@ export class InventoryError extends Error {
   }
 }
 
-export async function inventoryRequest<T>(path: string, options: RequestInit = {}, request = fetch): Promise<T> {
+type InventoryScope = { managerId: string; storeId: string };
+type InventoryScopeLease = { scope: InventoryScope; controller: AbortController };
+let mountedInventory: InventoryScopeLease | undefined;
+const inventoryOperations = new WeakMap<AbortSignal, InventoryScopeLease>();
+
+// The manager route owns this lease for the lifetime of its single inventory outlet.
+export function bindInventoryScope(scope: InventoryScope) {
+  const lease = { scope, controller: new AbortController() };
+  mountedInventory = lease;
+  return () => {
+    lease.controller.abort();
+    if (mountedInventory === lease) mountedInventory = undefined;
+  };
+}
+
+export async function inventoryRequest<T>(path: string, options: RequestInit = {}, request = fetch, scope?: InventoryScope): Promise<T> {
+  const lease = !scope ? (options.signal && inventoryOperations.get(options.signal)) || mountedInventory : undefined;
+  if (lease && options.signal) inventoryOperations.set(options.signal, lease);
+  const expected = scope ?? lease?.scope;
+  let init = options;
+  if (expected) {
+    const headers = new Headers(options.headers);
+    headers.set('X-GreenBasket-Manager', expected.managerId);
+    headers.set('X-GreenBasket-Store', expected.storeId);
+    const signal = lease && options.signal ? AbortSignal.any([lease.controller.signal, options.signal]) :
+      lease?.controller.signal ?? options.signal;
+    signal?.throwIfAborted();
+    init = { ...options, headers, signal };
+  }
   let response: Response;
   try {
-    response = await request(apiOrigin + '/api/v1/manager' + path, { ...options, credentials: 'include' });
+    response = await request(apiOrigin + '/api/v1/manager' + path, { ...init, credentials: 'include' });
   } catch (error) {
-    if (options.signal?.aborted) throw error;
+    if (init.signal?.aborted) throw error;
     throw new InventoryError(unavailable, 0);
   }
   if (response.status === 204) return undefined as T;
@@ -106,12 +134,12 @@ type Resource<T> =
   | { state: 'ready'; data: T }
   | { state: 'error'; error: unknown };
 
-export function useInventory<T>(path: string) {
+export function useInventory<T>(path: string, scope?: InventoryScope) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ path: string; attempt: number; resource: Resource<T> }>();
   useEffect(() => {
     const controller = new AbortController();
-    inventoryRequest<T>(path, { signal: controller.signal }).then(
+    inventoryRequest<T>(path, { signal: controller.signal }, fetch, scope).then(
       (data) => {
         if (!controller.signal.aborted) setResult({ path, attempt, resource: { state: 'ready', data } });
       },
@@ -120,7 +148,7 @@ export function useInventory<T>(path: string) {
       },
     );
     return () => controller.abort();
-  }, [path, attempt]);
+  }, [path, attempt, scope]);
 
   const resource: Resource<T> = result?.path === path && result.attempt === attempt ? result.resource : { state: 'loading' };
   return { resource, refresh: () => setAttempt((current) => current + 1) };

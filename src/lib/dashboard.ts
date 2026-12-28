@@ -35,6 +35,38 @@ export type AdminDashboard = {
   reviewPayments: { id: string; orderNumber: string | null; updatedAt: string }[];
 };
 
+export const adminManagersPath = '/dashboard/managers';
+export const adminTransactionsPath = '/dashboard/transactions';
+
+export type AdminPage<T> = { items: T[]; total: number; page: number; pageSize: number };
+export type AdminStore = { id: string; name: string };
+export type ManagerActivation = '' | 'active' | 'inactive';
+export type AdminManager = {
+  id: string; name: string; email: string; storeId: string | null; active: boolean; revision: number;
+  store: (AdminStore & { active: boolean }) | null;
+};
+export type AdminManagerEdit = Pick<AdminManager, 'storeId' | 'active'>;
+
+export const transactionLabels = { unpaid: 'Unpaid', pending: 'Pending', paid: 'Paid', failed: 'Failed',
+  cancelled: 'Cancelled', expired: 'Expired', review: 'Under review' } as const;
+export type TransactionStatus = keyof typeof transactionLabels;
+export type AdminTransaction = {
+  id: string; reference: string; orderNumber: string | null; customerName: string | null; storeName: string | null;
+  method: Order['paymentMethod']; amountPoisha: number | null; currency: 'BDT'; status: TransactionStatus; occurredAt: string | null;
+};
+
+export function adminQuery(values: { search?: string; status?: string; page?: number }) {
+  const query = new URLSearchParams();
+  if (values.search) query.set('q', values.search);
+  if (values.status) query.set('status', values.status);
+  if (values.page && values.page > 1) query.set('page', String(values.page));
+  return query.size ? '?' + query.toString() : '';
+}
+
+export function transactionPath(id: string, query = '') {
+  return adminTransactionsPath + '/' + encodeURIComponent(id) + query;
+}
+
 export async function adminRequest<T>(path: string, accountId: string, signal: AbortSignal, options?: RequestInit): Promise<T> {
   const headers = new Headers(options?.headers);
   headers.set('X-GreenBasket-Account', accountId);
@@ -42,7 +74,7 @@ export async function adminRequest<T>(path: string, accountId: string, signal: A
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) {
     throw new OrderError(response.status, typeof result?.code === 'string' ? result.code : '',
-      typeof result?.message === 'string' ? result.message : 'We couldn’t load the admin dashboard. Try again.');
+      typeof result?.message === 'string' ? result.message : 'We couldn’t complete this request. Try again.');
   }
   return result as T;
 }

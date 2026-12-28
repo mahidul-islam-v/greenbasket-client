@@ -47,3 +47,15 @@ describe('customer dashboard login return paths', () => {
     expect(safeAccountReturn(target)).toBe('/dashboard');
   });
 });
+
+describe('administrator login return paths', () => {
+  it.each(['/dashboard/managers?status=inactive&q=Orchard', '/dashboard/transactions?status=expired&page=2',
+    '/dashboard/transactions/COD-1234567890abcdef01234567?status=paid'])('restores %s', (target) => {
+    expect(safeAccountReturn(target)).toBe(target);
+    expect(new URL(loginDestination(target), 'https://market.test').searchParams.get('next')).toBe(target);
+  });
+  it.each(['/dashboard/managers/..', '/dashboard/transactions/../profile',
+    '/dashboard/transactions/%2f%2felsewhere.test'])('rejects %s', (target) => {
+    expect(safeAccountReturn(target)).toBe('/dashboard');
+  });
+});

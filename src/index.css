@@ -1516,3 +1516,65 @@ body:has(.shop-filter-dialog[open]) { overflow: hidden; }
 @container admin-overview (min-width: 790px) {
   .admin-operations { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
 }
+
+.admin-summary-link { margin-block-start: 7px; }
+.admin-summary li .manager-order-link { align-items: center; }
+.admin-summary li:has(.manager-order-link) { align-items: center; padding-block: 4px; }
+
+.admin-control-page { gap: 16px; }
+.admin-control-page .dashboard-hero h1 { font-size: clamp(32px, 5vw, 54px); }
+.admin-filters, .admin-editor-fields {
+  display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) auto;
+  align-items: end; gap: 12px;
+}
+.admin-transaction-filters { grid-template-columns: minmax(0, 250px); }
+.admin-field { display: grid; gap: 6px; font-size: 14px; font-weight: 720; color: var(--forest); }
+.admin-field :is(input, select) {
+  width: 100%; min-width: 0; min-height: 44px; border: 1px solid #b9c4af; border-radius: 10px;
+  color: var(--forest); background: #fffef8; padding: 8px 12px; font: inherit; font-weight: 550;
+}
+.admin-field select { appearance: auto; }
+.admin-editor { border-color: #b8c8a5; background: #f7faee; }
+.admin-editor .dashboard-panel-heading { align-items: flex-start; flex-wrap: wrap; }
+.admin-editor :is(.manager-state, .admin-editor-fields) { margin-block-start: 15px; }
+.admin-editor-fields + p { margin-block-start: 9px; }
+.admin-editor button:disabled { opacity: .65; cursor: default; }
+.admin-table .manager-secondary { width: max-content; max-width: 100%; }
+.admin-table .admin-cell-note { display: block; margin-block-start: 2px; color: var(--muted); font-size: 13px; }
+.admin-table .admin-reference-link { max-width: 100%; }
+.admin-table .admin-reference-link > span { min-width: 0; }
+.admin-badge[data-status="paid"], .admin-badge[data-status="active"] { background: #e6f0ce; color: #275230; }
+.admin-badge[data-status="review"], .admin-badge[data-status="pending"] { background: #ffebce; color: #663911; }
+.admin-badge[data-status="failed"], .admin-badge[data-status="cancelled"] { background: #f9e6e0; color: #852d23; }
+.admin-badge[data-status="inactive"], .admin-badge[data-status="expired"] { background: #eeeee5; color: #495144; }
+.admin-money { font-variant-numeric: tabular-nums; }
+
+.admin-transaction-summary { max-width: 850px; }
+.admin-transaction-summary .dashboard-panel-heading { align-items: start; }
+.admin-transaction-amount, .admin-transaction-fields {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center;
+  gap: 16px 25px; margin: 16px 0 0; padding: 16px;
+}
+.admin-transaction-amount { background: #edf3db; border-radius: 12px; }
+.admin-transaction-amount dd:first-of-type { margin-block-start: 4px; }
+.admin-transaction-summary dt { color: var(--muted); font-size: 13px; }
+.admin-transaction-summary dd { margin: 5px 0 0; font-weight: 690; overflow-wrap: anywhere; }
+.admin-transaction-amount > :first-child dd {
+  display: flex; align-items: center; gap: 8px; font: 790 clamp(22px, 4vw, 34px)/1.15 var(--display);
+}
+.admin-transaction-amount svg { flex: none; }
+.admin-transaction-fields { align-items: start; padding-block-end: 4px; }
+
+@container manager-orders (max-width: 680px) {
+  .admin-table .admin-row-action { grid-column: 1 / -1; margin-top: 2px; }
+  .admin-table tbody tr { padding-block: 12px 14px; }
+  .admin-ledger tbody tr { background: #f8f7ed; border: 1px solid #e2e6d5; border-radius: 12px; padding: 11px; }
+  .admin-ledger tbody tr + tr { margin-block-start: 9px; }
+}
+@container manager-orders (max-width: 500px) {
+  .admin-filters, .admin-editor-fields { grid-template-columns: 1fr; }
+  .admin-filters button, .admin-editor-fields button { justify-self: start; }
+}
+@media (max-width: 520px) {
+  .admin-transaction-amount, .admin-transaction-fields { grid-template-columns: 1fr; }
+}
