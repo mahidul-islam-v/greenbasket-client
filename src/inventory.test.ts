@@ -14,7 +14,7 @@ const draft: ProductDraft = {
 const legacyProduct: InventoryProduct = {
   id: 'legacy-pear', storeId: 'store-a', storeName: 'Test Orchard',
   name: 'Fresh pears', description: '', category: 'retired-category', unit: '1 kg',
-  imageUrl: 'https://example.test/pears.jpg', price: 0, stock: 5, discount: null,
+  imageUrl: 'https://example.test/pears.jpg', price: 0, stock: 5, discount: null, inventoryVersion: null,
   isActive: true, isFeatured: false,
 };
 const categories = [{ slug: 'fruits', name: 'Fruits' }];
@@ -23,8 +23,21 @@ describe('manager inventory client contract', () => {
   it('validates and sends only a stock change for a free legacy product with no description', () => {
     const edit = { ...getProductDraft(legacyProduct), stock: '9' };
     expect(validateProductDraft(edit, categories, legacyProduct)).toEqual({});
-    expect(productPatch(edit, legacyProduct)).toEqual({ stock: 9 });
+    expect(productPatch(edit, legacyProduct)).toEqual({ stock: 9, inventoryVersion: null });
     expect(productPatch(getProductDraft(legacyProduct), legacyProduct)).toEqual({});
+  });
+
+  it('sends the original version with changed stock and keeps it out of unrelated edits', async () => {
+    const product = { ...legacyProduct, inventoryVersion: 17 };
+    const original = getProductDraft(product);
+    expect(productPatch({ ...original, stock: '8', name: 'Ripe pears' }, product))
+      .toEqual({ stock: 8, name: 'Ripe pears', inventoryVersion: 17 });
+    expect(productPatch({ ...original, name: 'Ripe pears' }, product)).toEqual({ name: 'Ripe pears' });
+    const response = vi.fn(async () => Response.json({
+      code: 'INVENTORY_CHANGED', message: 'Reload the product.',
+    }, { status: 409 }));
+    await expect(inventoryRequest('/products/legacy-pear', { method: 'PATCH' }, response))
+      .rejects.toMatchObject({ status: 409, code: 'INVENTORY_CHANGED', message: 'Reload the product.' });
   });
 
   it('requires valid product details for creation and validates changes to legacy fields', () => {
@@ -56,7 +69,7 @@ describe('manager inventory client contract', () => {
     const initial = getProductDraft(product);
     const stockEdit = { ...initial, stock: '8' };
     expect(validateProductDraft(stockEdit, categories, product)).toEqual({});
-    expect(productPatch(stockEdit, product)).toEqual({ stock: 8 });
+    expect(productPatch(stockEdit, product)).toEqual({ stock: 8, inventoryVersion: null });
     const timelineEdit = { ...initial, discountEndsAt: '2026-06-09T10:00' };
     expect(validateProductDraft(timelineEdit, categories, product)).toEqual({});
     expect(productPatch(timelineEdit, product)).toEqual({

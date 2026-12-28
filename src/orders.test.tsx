@@ -1,8 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { DeliveryForm, validateDelivery } from './components/DeliveryForm';
+import { DeliveryForm, PaymentChoices, validateDelivery } from './components/DeliveryForm';
 import { OrderSummary } from './components/OrderSummary';
-import { hostedPaymentUrl, type Order, type Payment } from './lib/orders';
+import type { CheckoutQuote } from './lib/cart';
+import { checkCheckoutSubmission, clearFinishedOrder, hostedPaymentUrl, pendingOrderKey, savePendingOrder,
+  submitOrder, supersedesReleasedCheckout, type Order, type OrderInput, type Payment } from './lib/orders';
 import { orderResultContent } from './pages/OrderResult';
 
 const delivery = { name: 'Alice Market', phone: '01712345678', address: '7 Orchard Lane',
@@ -51,6 +53,134 @@ describe('order result and payment controls', () => {
       'https://user@securepay.sslcommerz.com/gwprocess/', 'http://securepay.sslcommerz.com/gwprocess/']) {
       expect(hostedPaymentUrl(address)).toBeUndefined();
     }
+  });
+});
+
+describe('availability and pending checkout preflight', () => {
+  const key = '00000000-0000-0000-0000-000000000001';
+  const quote: CheckoutQuote = { ...order, lines: [], quoteId: 'a'.repeat(64), cartVersion: 5 };
+  const signal = () => new AbortController().signal;
+
+  it('offers an enabled online choice only after confirmation from the quote', () => {
+    const render = (onlinePaymentAvailable?: boolean) => renderToStaticMarkup(<PaymentChoices
+      value="cod" disabled={false} onlinePaymentAvailable={onlinePaymentAvailable} change={vi.fn()} />);
+    const onlineInput = (html: string) => html.match(/<input[^>]*value="sslcommerz"[^>]*>/)?.[0];
+    expect(onlineInput(render())).toContain('disabled');
+    expect(onlineInput(render(false))).toContain('disabled');
+    expect(onlineInput(render(true))).not.toContain('disabled');
+  });
+
+  it.each([[true, false], [false, true], [true, undefined]])('requires reconfirmation when the quote changes from %s to %s',
+    async (previous, current) => {
+      const fetchQuote = vi.fn(async () => Response.json({ quote: { ...quote, onlinePaymentAvailable: current } }));
+      vi.stubGlobal('fetch', fetchQuote);
+      try {
+        const first = await checkCheckoutSubmission('alice', { ...quote, onlinePaymentAvailable: previous }, undefined, signal());
+        expect(first.state).toBe('payment-changed');
+        if (first.state !== 'payment-changed') throw new Error('Expected a refreshed quote');
+        const confirmed = await checkCheckoutSubmission('alice', first.quote, undefined, signal());
+        expect(confirmed.state).toBe('ready');
+        expect(fetchQuote).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+  it.each(['<html>Gateway error</html>', '{"order":', 'null', '{}', '{"order":{"id":1}}'])(
+    'treats a malformed successful order submission as ambiguous (%s)', async (body) => {
+      const fetchOrder = vi.fn().mockResolvedValueOnce(new Response(body, { status: 201 }))
+        .mockResolvedValueOnce(Response.json({ order }));
+      vi.stubGlobal('fetch', fetchOrder);
+      try {
+        const { storeId, quoteId, cartVersion } = quote;
+        const input: OrderInput = { storeId, quoteId, cartVersion, paymentMethod: order.paymentMethod, delivery };
+        await expect(submitOrder('alice', input, key, signal())).rejects.toMatchObject({ status: 503 });
+        await expect(checkCheckoutSubmission('alice', quote, key, signal())).resolves.toEqual({ state: 'recovered', order });
+        expect(new Headers(fetchOrder.mock.calls[0][1].headers).get('Idempotency-Key')).toBe(key);
+        expect(fetchOrder.mock.calls[1][0]).toBe('/api/v1/orders/' + key);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+  it('resolves a saved order before attempting to reload a stale or unavailable quote', async () => {
+    const fetchOrder = vi.fn(async (path: string) => {
+      if (path === '/api/v1/orders/' + key) return Response.json({ order });
+      throw new Error('Cart changed and quote endpoint is unavailable');
+    });
+    vi.stubGlobal('fetch', fetchOrder);
+    try {
+      await expect(checkCheckoutSubmission('alice', quote, key, signal())).resolves.toEqual({ state: 'recovered', order });
+      expect(fetchOrder).toHaveBeenCalledExactlyOnceWith('/api/v1/orders/' + key, expect.objectContaining({ method: 'GET' }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('refreshes the quote after an explicitly released hold or a missing order and stops on lookup failure', async () => {
+    const fetchOrder = vi.fn().mockResolvedValueOnce(Response.json({ order: { ...order, paymentStatus: 'review',
+      fulfillmentStatus: 'cancelled', paymentHoldReleased: true } })).mockResolvedValueOnce(Response.json({ quote }))
+      .mockResolvedValueOnce(Response.json({ code: 'ORDER_NOT_FOUND' }, { status: 404 })).mockResolvedValueOnce(Response.json({ quote }))
+      .mockResolvedValueOnce(Response.json({ code: 'ORDERS_UNAVAILABLE' }, { status: 503 }));
+    vi.stubGlobal('fetch', fetchOrder);
+    try {
+      await expect(checkCheckoutSubmission('alice', quote, key, signal())).resolves.toMatchObject({ state: 'ready', releasedPrevious: true });
+      await expect(checkCheckoutSubmission('alice', quote, key, signal())).resolves.toMatchObject({ state: 'ready', releasedPrevious: false });
+      await expect(checkCheckoutSubmission('alice', quote, key, signal())).rejects.toMatchObject({ status: 503 });
+      expect(fetchOrder).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('released checkout recovery', () => {
+  const released = { ...order, paymentStatus: 'review', fulfillmentStatus: 'cancelled', paymentHoldReleased: true } as const;
+
+  it('reports cancelled fulfillment and the disputed payment even when payment status could not load', () => {
+    const result = orderResultContent(released);
+    expect(result).toEqual({
+      kind: 'cancelled', title: 'Order cancelled',
+      message: 'The stock hold was released and delivery was cancelled. The payment remains under review.',
+    });
+    expect(orderResultContent(released, { id: 'a'.repeat(24), orderId: order.id, status: 'review',
+      canContinue: false, canRetry: true, needsReview: true })).toEqual(result);
+    expect(orderResultContent({ ...released, paymentHoldReleased: undefined })).toMatchObject({
+      kind: 'review', title: 'Payment under review',
+    });
+  });
+
+  it('clears only the matching customer and store checkout journal entry', () => {
+    const records = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => records.get(key),
+      setItem: (key: string, value: string) => records.set(key, value),
+      removeItem: (key: string) => records.delete(key),
+    });
+    try {
+      const releaseKey = '00000000-0000-0000-0000-000000000001';
+      const newerKey = '00000000-0000-0000-0000-000000000002';
+      savePendingOrder('alice', order.storeId, releaseKey, order.id);
+      savePendingOrder('bob', order.storeId, releaseKey, order.id);
+      savePendingOrder('alice', 'west', releaseKey, order.id);
+      clearFinishedOrder('alice', order.storeId, order.id, order.id);
+      expect(pendingOrderKey('alice', order.storeId)).toBeUndefined();
+      expect(pendingOrderKey('bob', order.storeId)).toBe(releaseKey);
+      expect(pendingOrderKey('alice', 'west')).toBe(releaseKey);
+      savePendingOrder('alice', order.storeId, newerKey, 'b'.repeat(24));
+      clearFinishedOrder('alice', order.storeId, order.id, releaseKey);
+      expect(pendingOrderKey('alice', order.storeId)).toBe(newerKey);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('supersedes a saved checkout only for an explicitly released dispute at the same store', () => {
+    expect(supersedesReleasedCheckout(released, order.storeId)).toBe(true);
+    expect(supersedesReleasedCheckout(released, 'other-store')).toBe(false);
+    expect(supersedesReleasedCheckout({ ...released, fulfillmentStatus: 'payment-review' }, order.storeId)).toBe(false);
+    expect(supersedesReleasedCheckout({ ...released, paymentHoldReleased: undefined }, order.storeId)).toBe(false);
+    expect(supersedesReleasedCheckout({ ...released, paymentMethod: 'cod' }, order.storeId)).toBe(false);
   });
 });
 

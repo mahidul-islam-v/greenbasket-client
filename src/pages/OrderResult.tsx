@@ -10,7 +10,7 @@ import { loginDestination } from '../lib/auth-client';
 import { checkoutPath } from '../lib/cart';
 import { customerHistoryPath, paymentLabels } from '../lib/dashboard';
 import { cancelOrder, clearFinishedOrder, OrderError, orderPath, readOrder, readPayment, startPayment,
-  type FulfillmentStatus, type Order, type Payment } from '../lib/orders';
+  supersedesReleasedCheckout, type FulfillmentStatus, type Order, type Payment } from '../lib/orders';
 
 const deliveryUpdates: Partial<Record<FulfillmentStatus, { title: string; message: string }>> = {
   confirmed: { title: 'Order accepted', message: 'The store accepted your order.' },
@@ -21,6 +21,10 @@ const deliveryUpdates: Partial<Record<FulfillmentStatus, { title: string; messag
 };
 
 export function orderResultContent(order: Order, payment?: Payment) {
+  if (supersedesReleasedCheckout(order, order.storeId)) return {
+    kind: 'cancelled', title: 'Order cancelled',
+    message: 'The stock hold was released and delivery was cancelled. The payment remains under review.',
+  };
   if (order.paymentMethod === 'cod' && order.fulfillmentStatus === 'cancelled') return {
     kind: 'cancelled', title: 'Order cancelled', message: 'The store will not deliver this order.',
   };
@@ -72,7 +76,8 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
   const heading = useRef<HTMLHeadingElement>(null);
   const initialFocus = useRef(false);
   const basketRefreshed = useRef(false);
-  const settled = order && (order.paymentMethod === 'cod' ||
+  const releasedHold = order && supersedesReleasedCheckout(order, order.storeId);
+  const settled = order && (releasedHold || order.paymentMethod === 'cod' ||
     ['paid', 'failed', 'cancelled', 'expired'].includes(payment?.status ?? order.paymentStatus));
   const successful = order && (order.paymentMethod === 'cod' ? order.fulfillmentStatus !== 'cancelled'
     : (payment?.status ?? order.paymentStatus) === 'paid');
@@ -88,11 +93,11 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
   }, [cancelNotice]);
   useEffect(() => {
     if (order && settled) clearFinishedOrder(customerId, order.storeId, order.id, id);
-    if (successful && !basketRefreshed.current) {
+    if ((successful || releasedHold) && !basketRefreshed.current) {
       basketRefreshed.current = true;
       basket.retry();
     }
-  }, [basket, customerId, id, order, settled, successful]);
+  }, [basket, customerId, id, order, releasedHold, settled, successful]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -107,7 +112,8 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
         setError(undefined);
         const paymentState = next.status === 'pending' ? 'unpaid' : next.status === 'expired' ? 'cancelled' : next.status;
         let updated = current;
-        if (current.paymentStatus !== paymentState) {
+        if (current.paymentStatus !== paymentState ||
+            (next.status === 'review' && next.canRetry && !current.paymentHoldReleased)) {
           updated = await readOrder(customerId, current.id, signal).catch(() => current);
           if (!signal.aborted) setOrder(updated);
         }
@@ -149,7 +155,7 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
   }
 
   async function continuePayment() {
-    if (!order || !payment?.canContinue || action.current) return;
+    if (!order || releasedHold || !payment?.canContinue || action.current) return;
     const controller = new AbortController();
     action.current = controller;
     setStarting(true);
@@ -208,7 +214,7 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
   }
 
   const status = error instanceof OrderError ? error.status : undefined;
-  const canRetry = payment?.canRetry ?? (order?.paymentStatus === 'cancelled' || order?.paymentStatus === 'failed');
+  const canRetry = releasedHold || (payment?.canRetry ?? (order?.paymentStatus === 'cancelled' || order?.paymentStatus === 'failed'));
   const errorMessage = status === 404 && order ? 'Payment status is temporarily unavailable.' : error?.message;
 
   if (!order) return (
@@ -256,7 +262,7 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
           </div>
           <div className="order-result-actions">
             {status === 401 && <Link className="button dark-button" to={loginDestination(orderPath(order.id))}>Log in</Link>}
-            {payment?.canContinue && <button type="button" className="button dark-button"
+            {!releasedHold && payment?.canContinue && <button type="button" className="button dark-button"
               disabled={starting || checking} onClick={() => void continuePayment()}>
               {starting ? 'Opening SSLCommerz…' : 'Continue to payment'}
             </button>}
@@ -267,8 +273,10 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
               }}>Cancel order</button>}
             {canRefresh && !error && <button type="button" className="button basket-secondary" disabled={checking}
               onClick={checkAgain}>{checking ? 'Refreshing order…' : 'Refresh order'}</button>}
-            {canRetry && <Link className="button dark-button" to={checkoutPath(order.storeId)}>Review basket and retry</Link>}
-            {(error || kind === 'pending' || (kind === 'review' && !payment?.needsReview)) && status !== 401 &&
+            {canRetry && <Link className="button dark-button" to={checkoutPath(order.storeId)}>
+              {releasedHold ? 'Review basket and start a new checkout' : 'Review basket and retry'}
+            </Link>}
+            {(error || kind === 'pending' || kind === 'review') && status !== 401 &&
               <button type="button" className="button basket-secondary" disabled={starting || checking} onClick={checkAgain}>
                 {checking ? 'Checking payment…' : 'Check payment status'}
               </button>}

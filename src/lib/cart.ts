@@ -43,6 +43,7 @@ export type CheckoutQuote = Omit<CartGroup, 'canCheckout' | 'storeId' | 'quoteId
   quoteId: string;
   cartVersion: number;
   currency: 'BDT';
+  onlinePaymentAvailable?: boolean;
 };
 export type MergeAdjustment = {
   productId: string;
@@ -267,13 +268,14 @@ async function cartRequest<T>(path: string, customerId: string, signal?: AbortSi
   return result as T;
 }
 
-export function requestQuote(customerId: string, storeId: string, cartVersion: number, quoteId?: string, signal?: AbortSignal) {
+export function requestQuote(customerId: string, storeId: string, cartVersion: number, quoteId?: string, signal?: AbortSignal): Promise<CheckoutQuote> {
   return cartRequest<{ quote: CheckoutQuote }>('/checkout/quote', customerId, signal, 'POST', { storeId, cartVersion, quoteId })
     .then(({ quote }) => {
       if (quote?.storeId !== storeId || quote.cartVersion !== cartVersion || !quoteIdentifier.test(quote.quoteId)) {
         throw new CartError(503, '', 'The checkout quote couldn’t be loaded. Try again.');
       }
-      return quote;
+      const { onlinePaymentAvailable, ...details } = quote;
+      return typeof onlinePaymentAvailable === 'boolean' ? { ...details, onlinePaymentAvailable } : details;
     });
 }
 

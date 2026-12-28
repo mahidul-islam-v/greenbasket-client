@@ -1,9 +1,9 @@
 import { apiFetch } from './auth-client';
-import { CartError, type CartLine, type CheckoutQuote } from './cart';
+import { CartError, requestQuote, type CartLine, type CheckoutQuote } from './cart';
 
 export type Delivery = { name: string; phone: string; address: string; city?: string; postcode?: string };
 export type PaymentChoice = 'cod' | 'sslcommerz';
-export type OrderInput = Pick<CheckoutQuote, 'storeId' | 'cartVersion' | 'quoteId'> & {
+export type OrderInput = Pick<CheckoutQuote, 'storeId' | 'cartVersion' | 'quoteId' | 'onlinePaymentAvailable'> & {
   paymentMethod: PaymentChoice;
   delivery: Delivery;
 };
@@ -16,6 +16,7 @@ export type Order = Pick<CheckoutQuote, 'storeId' | 'storeName' | 'currency' | '
   paymentStatus: 'unpaid' | 'paid' | 'failed' | 'cancelled' | 'review';
   fulfillmentStatus: FulfillmentStatus;
   canCancel?: boolean;
+  paymentHoldReleased?: true;
   statusHistory?: StatusEvent[];
   lines: Pick<CartLine, 'productId' | 'name' | 'imageUrl' | 'quantity' | 'unit' | 'lineTotalPoisha'>[];
   paymentId?: string;
@@ -50,17 +51,22 @@ export async function orderRequest<T>(path: string, customerId: string, signal: 
   const response = await apiFetch('/api/v1' + path, signal, { method: data ? 'POST' : 'GET', headers,
     body: data ? JSON.stringify(data) : undefined });
   const result = await response.json().catch(() => null);
-  if (!response.ok || !result) {
+  if (!response.ok) {
     throw new OrderError(response.status, typeof result?.code === 'string' ? result.code : '',
       typeof result?.message === 'string' ? result.message : safeError,
       typeof result?.orderId === 'string' && idPattern.test(result.orderId) ? result.orderId : undefined);
   }
+  if (!result || typeof result !== 'object' || Array.isArray(result)) throw new OrderError(503, '', safeError);
   return result as T;
 }
 
 function checkOrder(order: Order | undefined, id?: string) {
-  if (!order || !idPattern.test(order.id) || (id && idPattern.test(id) && order.id !== id) ||
-      !order.orderNumber || !Array.isArray(order.lines) || !Number.isSafeInteger(order.totalPoisha)) {
+  if (!order || typeof order.id !== 'string' || !idPattern.test(order.id) || (id && idPattern.test(id) && order.id !== id) ||
+      typeof order.orderNumber !== 'string' || !order.orderNumber || typeof order.storeId !== 'string' || !order.storeId ||
+      (order.paymentMethod !== 'cod' && order.paymentMethod !== 'sslcommerz') || typeof order.paymentStatus !== 'string' ||
+      typeof order.fulfillmentStatus !== 'string' || order.currency !== 'BDT' ||
+      !order.delivery || typeof order.delivery.name !== 'string' || typeof order.delivery.address !== 'string' ||
+      !Array.isArray(order.lines) || order.lines.length === 0 || !Number.isSafeInteger(order.totalPoisha)) {
     throw new OrderError(503, '', safeError);
   }
   return order;
@@ -68,7 +74,9 @@ function checkOrder(order: Order | undefined, id?: string) {
 
 export async function submitOrder(customerId: string, input: OrderInput, key: string, signal: AbortSignal) {
   const { order } = await orderRequest<{ order: Order }>('/orders', customerId, signal, input, key);
-  return checkOrder(order);
+  const confirmed = checkOrder(order);
+  if (confirmed.storeId !== input.storeId || confirmed.paymentMethod !== input.paymentMethod) throw new OrderError(503, '', safeError);
+  return confirmed;
 }
 
 export async function readOrder(customerId: string, id: string, signal: AbortSignal) {
@@ -121,6 +129,29 @@ function readJournal(customerId: string, storeId: string) {
   } catch {
     return undefined;
   }
+}
+
+export function supersedesReleasedCheckout(order: Order, storeId: string) {
+  return order.storeId === storeId && order.paymentMethod === 'sslcommerz' && order.paymentStatus === 'review' &&
+    order.fulfillmentStatus === 'cancelled' && order.paymentHoldReleased === true;
+}
+
+export async function checkCheckoutSubmission(customerId: string, reviewed: CheckoutQuote, pending: string | undefined, signal: AbortSignal) {
+  let releasedPrevious = false;
+  if (pending) {
+    try {
+      const order = await readOrder(customerId, pending, signal);
+      if (order.storeId !== reviewed.storeId) throw new OrderError(409, '', safeError);
+      releasedPrevious = supersedesReleasedCheckout(order, reviewed.storeId);
+      if (!releasedPrevious) return { state: 'recovered', order } as const;
+    } catch (error) {
+      if (!(error instanceof OrderError) || error.status !== 404 || error.code !== 'ORDER_NOT_FOUND') throw error;
+    }
+  }
+  signal.throwIfAborted();
+  const quote = await requestQuote(customerId, reviewed.storeId, reviewed.cartVersion, reviewed.quoteId, signal);
+  const changed = (quote.onlinePaymentAvailable === true) !== (reviewed.onlinePaymentAvailable === true);
+  return { state: changed ? 'payment-changed' as const : 'ready' as const, quote, releasedPrevious };
 }
 
 export function pendingOrderKey(customerId: string, storeId: string) {

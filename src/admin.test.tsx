@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminDashboardData } from './pages/Dashboard';
 import { ManagersTable } from './pages/admin/Managers';
-import { TransactionSummary, TransactionsTable } from './pages/admin/Transactions';
+import { TransactionHoldRelease, TransactionSummary, TransactionsTable } from './pages/admin/Transactions';
 import type { AdminDashboard, AdminTransaction } from './lib/dashboard';
 import { bindInventoryScope, inventoryRequest } from './lib/inventory';
 
@@ -71,6 +71,31 @@ describe('administrator controls', () => {
       'Expired', '285.50', 'Dhaka time']) expect(detail).toContain(label);
     const table = renderToStaticMarkup(<MemoryRouter><TransactionsTable transactions={[transaction]} query="?status=expired&page=2" /></MemoryRouter>);
     expect(table).toContain('/dashboard/transactions/' + transaction.id + '?status=expired');
+  });
+
+  it('requires a provider case and acknowledgment and retains the audit on a released dispute', () => {
+    const transaction: AdminTransaction = {
+      id: '1234567890abcdef01234567', reference: 'GB1234567890abcdef01234567', orderNumber: 'GB-004',
+      customerName: 'Orchard Customer', storeName: 'North Orchard', method: 'sslcommerz',
+      status: 'review', currency: 'BDT', amountPoisha: 28550, occurredAt: '2026-06-11T12:00:00Z',
+      holdRelease: { state: 'eligible', expectedRevision: 4 },
+    };
+    const render = (props: Partial<AdminTransaction> = {}) => renderToStaticMarkup(
+      <TransactionHoldRelease transaction={{ ...transaction, ...props }} accountId="admin-one" refresh={vi.fn()} />,
+    );
+    expect(render()).toContain('Provider case reference');
+    expect(render()).toContain('I verified with SSLCommerz that no funds were captured');
+    expect(render()).toMatch(/<button[^>]*disabled[^>]*>Release stock hold/);
+    expect(render({ method: 'cod' })).toBe('');
+    expect(render({ holdRelease: { state: 'unavailable' } })).toContain('ineligible for manual hold release');
+    const released = render({ holdRelease: { state: 'released', audit: {
+      adminId: 'admin-one', at: '2026-06-11T13:00:00Z', caseReference: 'CASE-191',
+      reason: 'provider-no-capture-confirmed',
+    } } });
+    expect(released).toContain('payment remains under review');
+    expect(released).toContain('CASE-191');
+    expect(released).toContain('admin-one');
+    expect(released).not.toContain('Release stock hold');
   });
 });
 

@@ -74,17 +74,26 @@ export const paymentOptions = {
   sslcommerz: { label: 'Online payment', description: 'Pay online via SSLCommerz.', icon: CreditCard },
 };
 
-export function PaymentChoices({ value, disabled, change }: { value: PaymentChoice; disabled: boolean; change: (payment: PaymentChoice) => void }) {
+export function PaymentChoices({ value, disabled, onlinePaymentAvailable = false, change }: {
+  value: PaymentChoice;
+  disabled: boolean;
+  onlinePaymentAvailable?: boolean;
+  change: (payment: PaymentChoice) => void;
+}) {
   return (
     <fieldset className="checkout-card checkout-payments" disabled={disabled}>
       <legend>Payment method</legend>
       {(['cod', 'sslcommerz'] as const).map((key) => {
         const { label, description, icon: Icon } = paymentOptions[key];
+        const unavailable = key === 'sslcommerz' && !onlinePaymentAvailable;
         return (
           <label key={key} className="checkout-payment">
-            <input type="radio" name="payment" value={key} checked={value === key} onChange={() => change(key)} />
+            <input type="radio" name="payment" value={key} checked={value === key} disabled={unavailable}
+              aria-describedby={unavailable ? 'online-payment-unavailable' : undefined} onChange={() => change(key)} />
             <Icon size={21} aria-hidden="true" />
-            <span><strong>{label}</strong><small>{description}</small></span>
+            <span><strong>{label}</strong><small id={unavailable ? 'online-payment-unavailable' : undefined}>
+              {unavailable ? 'Online payment is unavailable for this order. You can choose cash on delivery.' : description}
+            </small></span>
           </label>
         );
       })}

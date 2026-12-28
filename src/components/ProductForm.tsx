@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ImageUpload } from './ImageUpload';
 import {
   InventoryError, getProductDraft, inventoryRequest, managerLoginDestination, productPatch, productPayload,
-  storePath, validateProductDraft, type InventoryProduct, type ManagerStore, type ProductDraft, type ProductPayload,
+  storePath, validateProductDraft, type InventoryProduct, type ManagerStore, type ProductDraft, type ProductPatch, type ProductPayload,
 } from '../lib/inventory';
 
 type FieldErrors = Record<string, string>;
@@ -27,7 +27,7 @@ function Field({ label, name, error, children }: {
 
 type FormProps = ManagerStore & (
   | { product?: undefined; save: (payload: ProductPayload, signal: AbortSignal) => Promise<void> }
-  | { product: InventoryProduct; save: (payload: Partial<ProductPayload>, signal: AbortSignal) => Promise<void> }
+  | { product: InventoryProduct; save: (payload: ProductPatch, signal: AbortSignal) => Promise<void>; reload: () => void }
 );
 
 export function ProductForm(props: FormProps) {
@@ -39,6 +39,7 @@ export function ProductForm(props: FormProps) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [status, setStatus] = useState<number>();
+  const [conflict, setConflict] = useState(false);
   const { pathname } = useLocation();
   const uploaded = useRef<{ file: File; url: string }>(null);
   const operation = useRef<AbortController | null>(null);
@@ -60,6 +61,7 @@ export function ProductForm(props: FormProps) {
     if (operation.current) return;
 
     setStatus(undefined);
+    setConflict(false);
     setNotice('');
     const nextFields = validateProductDraft(draft, categories, product, Boolean(file));
     setFields(nextFields);
@@ -102,6 +104,7 @@ export function ProductForm(props: FormProps) {
       if (failure instanceof InventoryError) {
         setFields(failure.fields);
         setStatus(failure.status);
+        setConflict(failure.code === 'INVENTORY_CHANGED');
         setError(failure.message);
       } else {
         setError('The product could not be saved. Try again.');
@@ -118,6 +121,7 @@ export function ProductForm(props: FormProps) {
         <p ref={errorSummary} role="alert" tabIndex={-1}>{error}</p>
         {status === 401 && <Link className="manager-secondary" to={managerLoginDestination(pathname)}>Log in</Link>}
         {status === 403 && <Link className="manager-secondary" to="/dashboard">Back to dashboard</Link>}
+        {conflict && props.product && <button className="manager-secondary" type="button" onClick={props.reload}>Reload product</button>}
       </div>}
       <fieldset className="manager-form-panel" disabled={Boolean(stage)}>
         <legend>Product details</legend>

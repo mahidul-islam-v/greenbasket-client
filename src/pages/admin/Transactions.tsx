@@ -1,14 +1,16 @@
 
 import { ArrowLeft, ArrowUpRight, Banknote, ReceiptText } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { AdminFeedback, AdminPagination } from '../../components/DashboardLayout';
 import { LoadingState } from '../../components/LoadingState';
 import type { Account } from '../../lib/auth-client';
 import {
   adminQuery, adminRequest, adminTransactionsPath, customerHistoryPage, formatOrderDate, transactionLabels,
-  transactionPath, useDashboardResource, type AdminPage, type AdminTransaction, type TransactionStatus,
+  transactionPath, useDashboardResource, type AdminHoldReleaseAudit, type AdminPage, type AdminTransaction, type TransactionStatus,
 } from '../../lib/dashboard';
+
+import { OrderError } from '../../lib/orders';
 
 const money = new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const methodLabel = { cod: 'Cash on delivery', sslcommerz: 'SSLCommerz' };
@@ -121,6 +123,87 @@ export function TransactionSummary({ transaction }: { transaction: AdminTransact
   </section>;
 }
 
+export function TransactionHoldRelease({ transaction, accountId, refresh }: {
+  transaction: AdminTransaction; accountId: string; refresh: () => void;
+}) {
+  const { holdRelease } = transaction;
+  const [caseReference, setCaseReference] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [changed, setChanged] = useState(false);
+  const [resolved, setResolved] = useState<AdminHoldReleaseAudit>();
+  const operation = useRef<AbortController>(null);
+  useEffect(() => () => operation.current?.abort(), []);
+
+  if (transaction.method !== 'sslcommerz' || transaction.status !== 'review' || !holdRelease) return null;
+  const audit = resolved ?? (holdRelease.state === 'released' ? holdRelease.audit : undefined);
+  const reference = caseReference.trim();
+  const ready = holdRelease.state === 'eligible' && confirmed && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/.test(reference);
+
+  async function release(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ready || !holdRelease || holdRelease.state !== 'eligible' || changed || operation.current) return;
+    const controller = new AbortController();
+    operation.current = controller;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await adminRequest<{ release: AdminHoldReleaseAudit }>(
+        '/transactions/' + encodeURIComponent(transaction.id) + '/release-hold', accountId, controller.signal, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmedNoCapture: true, caseReference: reference, expectedRevision: holdRelease.expectedRevision }),
+        },
+      );
+      if (!controller.signal.aborted) setResolved(result.release);
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      setChanged(failure instanceof OrderError && (failure.status === 409 || failure.status === 404));
+      setError(failure instanceof OrderError ? failure.message : 'We couldn’t confirm the release. Reload the transaction to check its current state.');
+    } finally {
+      operation.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  return <section className="dashboard-panel admin-transaction-summary admin-hold-release" aria-labelledby="hold-release-heading">
+    <h2 id="hold-release-heading">Order stock hold</h2>
+    {audit ? <>
+      <p role="status">Stock hold released. Fulfillment was cancelled and the payment remains under review.</p>
+      <dl className="admin-transaction-fields">
+        <div><dt>Provider case reference</dt><dd>{audit.caseReference}</dd></div>
+        <div><dt>Released at · Dhaka time</dt><dd><TransactionTime time={audit.at} /></dd></div>
+        <div><dt>Released by</dt><dd>{audit.adminId}</dd></div>
+        <div><dt>Reason</dt><dd>Provider confirmed no funds captured</dd></div>
+      </dl>
+    </> : holdRelease.state === 'eligible' ? <>
+      <p className="dashboard-muted">Release the expired hold after verifying this transaction with SSLCommerz. Stock returns
+        to the store and the customer can check out again. Fulfillment is cancelled and the payment stays under review.</p>
+      <form className="admin-hold-form" onSubmit={release} aria-busy={busy}>
+        <fieldset disabled={busy || changed}>
+          <label className="admin-field">Provider case reference
+            <input value={caseReference} maxLength={80} required aria-describedby="hold-case-format"
+              onChange={(event) => setCaseReference(event.target.value)} />
+          </label>
+          <p className="dashboard-muted" id="hold-case-format">Up to 80 characters. Use letters, numbers, periods, underscores, slashes or hyphens.</p>
+          <div className="manager-checkboxes">
+            <label><input type="checkbox" required checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+              I verified with SSLCommerz that no funds were captured for {transaction.reference}.</label>
+          </div>
+        </fieldset>
+        {error && <p role="alert" className="manager-field-error">{error}</p>}
+        <div className="manager-form-actions">
+          <button className="manager-primary" type="submit" disabled={!ready || busy || changed}>
+            {busy ? 'Releasing hold…' : 'Release stock hold'}
+          </button>
+          {error && <button className="manager-secondary" type="button" onClick={refresh}>Reload transaction</button>}
+        </div>
+      </form>
+    </> : <p className="dashboard-muted">This transaction is ineligible for manual hold release. The action is available for expired
+      held orders under provider mismatch or risk review.</p>}
+  </section>;
+}
+
 function TransactionDetail({ accountId, id, query }: { accountId: string; id: string; query: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { resource, refresh } = useDashboardResource<{ transaction: AdminTransaction }>(
@@ -135,7 +218,10 @@ function TransactionDetail({ accountId, id, query }: { accountId: string; id: st
     </div></header>
     {resource.state === 'loading' && <LoadingState label="Loading the transaction…" layout="detail" />}
     {resource.state === 'error' && <AdminFeedback error={resource.error} retry={refresh} back={back} />}
-    {resource.state === 'ready' && <TransactionSummary transaction={resource.data.transaction} />}
+    {resource.state === 'ready' && <>
+      <TransactionSummary transaction={resource.data.transaction} />
+      <TransactionHoldRelease transaction={resource.data.transaction} accountId={accountId} refresh={refresh} />
+    </>}
   </section>;
 }
 

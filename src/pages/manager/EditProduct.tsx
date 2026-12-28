@@ -19,7 +19,7 @@ export function EditProduct() {
       {resource.state === 'loading' && <p className="manager-state" role="status">Loading product…</p>}
       {resource.state === 'error' && <InventoryFeedback error={resource.error} retry={refresh} />}
       {resource.state === 'ready' && (
-        <ProductForm {...store} key={resource.data.product.id} product={resource.data.product} save={async (payload, signal) => {
+        <ProductForm {...store} key={resource.data.product.id} product={resource.data.product} reload={refresh} save={async (payload, signal) => {
           const { product } = await inventoryRequest<{ product: InventoryProduct }>(path, { method: 'PATCH', ...jsonBody(payload), signal });
           if (!signal.aborted) navigate(storePath, { replace: true, state: { notice: product.name + ' was updated.' } });
         }} />

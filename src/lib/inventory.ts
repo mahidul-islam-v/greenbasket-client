@@ -15,6 +15,7 @@ export type InventoryProduct = {
   imageUrl: string;
   price: number;
   stock: number;
+  inventoryVersion?: number | null;
   discount: TimedDiscount | null;
   isActive: boolean;
   isFeatured: boolean;
@@ -74,7 +75,7 @@ export function managerLoginDestination(target: string) {
 }
 
 export class InventoryError extends Error {
-  constructor(message: string, readonly status: number, readonly fields: Record<string, string> = {}) {
+  constructor(message: string, readonly status: number, readonly fields: Record<string, string> = {}, readonly code = '') {
     super(message);
   }
 }
@@ -124,7 +125,7 @@ export async function inventoryRequest<T>(path: string, options: RequestInit = {
     const fields = Object.fromEntries(Object.entries(payload.fields ?? {}).filter(([, value]) => typeof value === 'string')) as Record<string, string>;
     const message = typeof payload.message === 'string' ? payload.message :
       response.status === 404 ? 'Product not found.' : 'The inventory request could not be completed.';
-    throw new InventoryError(message, response.status, fields);
+    throw new InventoryError(message, response.status, fields, typeof payload.code === 'string' ? payload.code : '');
   }
   return payload as T;
 }
@@ -231,16 +232,18 @@ export function productPayload(draft: ProductDraft, imageUrl: string, existing?:
 }
 
 export type ProductPayload = ReturnType<typeof productPayload>;
+export type ProductPatch = Partial<ProductPayload> & { inventoryVersion?: number | null };
 
 export function productPatch(draft: ProductDraft, product: InventoryProduct, imageUrl = product.imageUrl) {
   const original = getProductDraft(product);
   const times = product.discount ? { ...product.discount, local: original } : undefined;
   const { discount, ...fields } = productPayload(draft, imageUrl, times);
   const { discount: previousDiscount, ...previous } = productPayload(original, product.imageUrl, times);
-  const patch: Partial<ProductPayload> = Object.fromEntries(
+  const patch: ProductPatch = Object.fromEntries(
     (Object.keys(fields) as (keyof typeof fields)[]).filter((field) => fields[field] !== previous[field])
       .map((field) => [field, fields[field]]),
   );
+  if (patch.stock !== undefined) patch.inventoryVersion = product.inventoryVersion;
   if (discount?.price !== previousDiscount?.price || discount?.startsAt !== previousDiscount?.startsAt ||
       discount?.endsAt !== previousDiscount?.endsAt) patch.discount = discount;
   return patch;

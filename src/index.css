@@ -1403,7 +1403,8 @@ body:has(.assistant-dialog[open]) { overflow: hidden; }
   display: flex; align-items: center; gap: 11px; min-height: 56px; padding: 9px 12px;
   border: 1px solid var(--line); border-radius: 11px; cursor: pointer; overflow-wrap: anywhere;
 }
-.checkout-payment:has(:checked) { border-color: #6f875f; background: #edf1de; }
+.checkout-payment:has(input:checked:not(:disabled)) { border-color: #6f875f; background: #edf1de; }
+.checkout-payment:has(input[disabled]) { background: #f3f4ec; color: var(--muted); cursor: default; }
 .checkout-payment:has(:focus-visible) { outline: 2px solid #477541; outline-offset: 2px; }
 .checkout-payment > :is(svg, input) { flex: none; }
 .checkout-payment input { width: 16px; height: 16px; margin: 0; accent-color: var(--forest); }
@@ -1751,6 +1752,12 @@ body:has(.dashboard-drawer[open]) { overflow: hidden; }
 
 .admin-transaction-summary { max-width: 850px; }
 .admin-transaction-summary .dashboard-panel-heading { align-items: start; }
+.admin-hold-release { display: grid; gap: 12px; }
+.admin-hold-release :is(h2, p) { margin: 0; }
+.admin-hold-form, .admin-hold-form fieldset { display: grid; gap: 8px; }
+.admin-hold-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.admin-hold-form .admin-field { max-width: 420px; }
+.admin-hold-form .manager-checkboxes input { flex-shrink: 0; }
 .admin-transaction-amount, .admin-transaction-fields {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center;
   gap: 16px 25px; margin: 16px 0 0; padding: 16px;

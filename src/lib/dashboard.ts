@@ -50,9 +50,18 @@ export type AdminManagerEdit = Pick<AdminManager, 'storeId' | 'active'>;
 export const transactionLabels = { unpaid: 'Unpaid', pending: 'Pending', paid: 'Paid', failed: 'Failed',
   cancelled: 'Cancelled', expired: 'Expired', review: 'Under review' } as const;
 export type TransactionStatus = keyof typeof transactionLabels;
+export type AdminHoldReleaseAudit = {
+  adminId: string; at: string; reason: 'provider-no-capture-confirmed'; caseReference: string;
+};
+export type AdminHoldRelease =
+  | { state: 'eligible'; expectedRevision: number }
+  | { state: 'unavailable' }
+  | { state: 'released'; audit: AdminHoldReleaseAudit };
+
 export type AdminTransaction = {
   id: string; reference: string; orderNumber: string | null; customerName: string | null; storeName: string | null;
   method: Order['paymentMethod']; amountPoisha: number | null; currency: 'BDT'; status: TransactionStatus; occurredAt: string | null;
+  holdRelease?: AdminHoldRelease;
 };
 
 export function adminQuery(values: { search?: string; status?: string; page?: number }) {

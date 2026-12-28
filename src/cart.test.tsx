@@ -6,7 +6,7 @@ import type { CustomerContext } from './components/ProtectedRoute';
 import { Cart } from './pages/Cart';
 import { Checkout } from './pages/Checkout';
 import type { CartGroup } from './lib/cart';
-import { guestMergeItems, parseCheckoutStore, readPendingTransfer, transferOwnerKey } from './lib/cart';
+import { guestMergeItems, parseCheckoutStore, readPendingTransfer, requestQuote, transferOwnerKey } from './lib/cart';
 import { previewProducts } from './lib/catalogue';
 
 describe('cart and checkout payloads', () => {
@@ -72,6 +72,20 @@ function renderCustomer(path: string, groups = [store]) {
   </MemoryRouter>);
 }
 
+describe('checkout payment availability payload', () => {
+  it.each([undefined, 'true', false, true])('accepts only an explicit boolean from the server (%s)', async (onlinePaymentAvailable) => {
+    const response = { quote: { ...store, cartVersion: 5, currency: 'BDT', onlinePaymentAvailable } };
+    const fetchQuote = vi.fn(async () => Response.json(response));
+    vi.stubGlobal('fetch', fetchQuote);
+    try {
+      const quote = await requestQuote('alice', store.storeId!, 5, store.quoteId!);
+      expect(quote.onlinePaymentAvailable).toBe(typeof onlinePaymentAvailable === 'boolean' ? onlinePaymentAvailable : undefined);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('customer cart and checkout surfaces', () => {
   it('renders independently keyed checkout actions and unavailable line controls', () => {
     const blocked: CartGroup = {
@@ -95,7 +109,9 @@ describe('customer cart and checkout surfaces', () => {
     expect(html).toContain('Delivery address');
     expect(html).not.toContain('name="email"');
     expect(html).toContain('Cash on delivery');
-    expect(html).toContain('Online payment');
+    expect(html).toContain('value="sslcommerz"');
+    expect(html).toContain('Online payment is unavailable for this order.');
+    expect(html).toMatch(/<input(?=[^>]*value="sslcommerz")(?=[^>]*disabled="")[^>]*>/);
     expect(html).toContain('Review order');
     expect(renderCustomer('/checkout?store=other')).toContain('This store has no items in your basket.');
   });
