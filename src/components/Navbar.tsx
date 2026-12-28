@@ -129,7 +129,7 @@ export function Navbar({ count, openBasket, onSignOut }: { count: number; openBa
           {session && <ProfileMenu key={`${session.user.id}:${session.user.image}`} user={session.user} closeNavigation={closeMenu} onSignOut={onSignOut} />}
           <button className="basket-toggle" type="button" onClick={() => { closeMenu(); openBasket(); }} aria-label={`Basket, ${count} ${count === 1 ? 'item' : 'items'}`} aria-haspopup="dialog">
             <ShoppingBag size={19} strokeWidth={1.8} aria-hidden="true" />
-            <span className="basket-count" aria-hidden="true">{count}</span>
+            <span className="basket-count" key={count} data-has-items={count > 0 || undefined} aria-hidden="true">{count}</span>
           </button>
           <button ref={menuToggle} className="menu-toggle" type="button" onKeyDown={handleMenuEscape} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="market-navigation" onClick={() => setMenuOpen(!menuOpen)}>
             {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}

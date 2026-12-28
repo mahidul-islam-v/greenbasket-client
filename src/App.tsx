@@ -6,7 +6,7 @@ import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { BasketQuantity, CartPhoto, lineIssue } from './components/OrderSummary';
 import { authClient, loginDestination } from './lib/auth-client';
-import { imageAt, price, productPrice, shopLink } from './lib/catalogue';
+import { price, productPrice, shopLink } from './lib/catalogue';
 import { useBasket, type BasketContext as ActiveBasket, type MergeAdjustment } from './lib/cart';
 
 
@@ -98,6 +98,14 @@ export function App() {
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Navbar count={basket.count} openBasket={() => dialog.current?.showModal()}
         onSignOut={() => { close(); setAssistant(undefined); basket.signedOut(); }} />
+      {canAsk && (
+        <div className="shell assistant-entry">
+          <button className="assistant-toggle" type="button" aria-label="Ask GreenBasket" aria-haspopup="dialog"
+            onClick={() => setAssistant({ owner: assistantOwner, route: location.key })}>
+            <MessageCircle size={19} aria-hidden="true" />Ask GreenBasket
+          </button>
+        </div>
+      )}
       <main id="main-content" tabIndex={-1}>
         {noticeId && !reviewed.includes(noticeId) && basket.adjustments && basket.adjustments.length > 0 && (
           <div className="shell basket-merge-feedback">
@@ -113,10 +121,6 @@ export function App() {
         <Outlet context={basket} />
       </main>
       <Footer />
-      {canAsk && <button className="assistant-toggle" type="button" aria-label="Ask GreenBasket" aria-haspopup="dialog"
-        onClick={() => setAssistant({ owner: assistantOwner, route: location.key })}>
-        <MessageCircle size={19} aria-hidden="true" />Ask GreenBasket
-      </button>}
       <Toaster position="bottom-right" richColors
         offset={canAsk ? { bottom: 'calc(82px + env(safe-area-inset-bottom))', right: 22 } : undefined}
         mobileOffset={canAsk ? { bottom: 'calc(76px + env(safe-area-inset-bottom))', left: 16, right: 16 } : undefined} />
@@ -156,7 +160,7 @@ export function App() {
           {basket.preview.lines.length > 0 && <ul className="cart-list">
             {basket.preview.lines.map(({ product, count }) => (
               <li key={product.id}>
-                <img src={imageAt(product.imageUrl, 120)} alt="" />
+                <CartPhoto key={product.imageUrl} imageUrl={product.imageUrl} name="" />
                 <div className="cart-line">
                   <h3>{product.name}</h3>
                   <p>{price(productPrice(product) * count)}</p>

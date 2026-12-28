@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { imageAt, price, productLink, productPrice, savingsPercent, type Product } from '../lib/catalogue';
+import { MarketImage } from './ProductCard';
 import { CatalogueMessage, ProductSkeleton } from './ProductSkeleton';
 
 export function SpecialOffers({ items, status, retry }: { items: Product[]; status: 'loading' | 'ready' | 'error'; retry: () => void }) {
@@ -19,7 +20,7 @@ export function SpecialOffers({ items, status, retry }: { items: Product[]; stat
             return (
               <article className="offer-card" key={product.id}>
                 <div className="offer-image">
-                  <img src={imageAt(product.imageUrl, 800)} alt="" loading="lazy" />
+                  <MarketImage src={imageAt(product.imageUrl, 800)} alt="" loading="lazy" decoding="async" />
                 </div>
                 <div className="offer-content">
                   <div className="offer-discount">{percent ? `${percent}% off` : `Save ${price(product.price - productPrice(product))}`}</div>

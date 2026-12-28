@@ -42,6 +42,7 @@ describe('market preview', () => {
     expect(html).toContain('aria-label="Basket, 0 items"');
     expect(html).toContain('Ask GreenBasket');
     expect(html.slice(0, html.indexOf('</header>'))).not.toContain('Ask GreenBasket');
+    expect(html.indexOf('aria-label="Ask GreenBasket"')).toBeLessThan(html.indexOf('<main'));
     expect(html).not.toContain('Powered by Gemini');
     expect(html).not.toContain('Your grocery question');
     expect(html).toContain('aria-label="Loading categories"');
@@ -57,6 +58,13 @@ describe('market preview', () => {
     expect(moveSlide(0, -1)).toBe(2);
     expect(moveSlide(2, 1)).toBe(0);
     expect(moveSlide(0, 1)).toBe(1);
+  });
+
+  it('requests the visible hero photo eagerly at high priority', () => {
+    const heroPhoto = renderPage('/').match(/<img[^>]+alt="Colorful market vegetables arranged in a wooden crate"[^>]*>/)?.[0];
+    expect(heroPhoto).toContain('loading="eager"');
+    expect(heroPhoto).toContain('fetchPriority="high"');
+    expect(heroPhoto).toContain('srcSet=');
   });
 
 

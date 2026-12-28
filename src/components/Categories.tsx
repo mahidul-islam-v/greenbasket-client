@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { imageAt, shopLink, type Category } from '../lib/catalogue';
+import { MarketImage } from './ProductCard';
 import { CatalogueMessage } from './ProductSkeleton';
 
 type Props = { items: Category[]; status: 'loading' | 'ready' | 'error'; selected: string | null; retry: () => void };
@@ -25,7 +26,7 @@ export function Categories({ items, status, selected, retry }: Props) {
             <li key={category.slug}>
               <Link className={`category-tile category-${category.slug}`} to={shopLink(category.slug)} aria-current={selected === category.slug ? 'true' : undefined}>
                 <span className="category-image">
-                  <img src={imageAt(category.imageUrl, 560)} alt="" loading="lazy" />
+                  <MarketImage src={imageAt(category.imageUrl, 560)} alt="" loading="lazy" decoding="async" />
                 </span>
                 <span className="category-tile-label">{category.name}</span>
                 <span className="category-arrow"><ArrowUpRight size={20} aria-hidden="true" /></span>

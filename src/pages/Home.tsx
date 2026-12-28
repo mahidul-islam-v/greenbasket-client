@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import type { BasketContext } from '../App';
 import { Benefits } from '../components/Benefits';
@@ -6,6 +6,7 @@ import { Categories } from '../components/Categories';
 import { FeaturedProducts } from '../components/FeaturedProducts';
 import { Hero } from '../components/Hero';
 import { HowItWorks } from '../components/HowItWorks';
+import { useSectionReveal } from '../components/SectionReveal';
 import { SpecialOffers } from '../components/SpecialOffers';
 import { catalogueProducts, categoryName, useCatalogue, type Category, type Product } from '../lib/catalogue';
 
@@ -13,6 +14,8 @@ const noProducts: Product[] = [];
 const noCategories: Category[] = [];
 
 export function Home() {
+  const home = useRef<HTMLDivElement>(null);
+  useSectionReveal(home);
   const [params] = useSearchParams();
   const category = params.get('category');
   const selected = params.get('product');
@@ -31,7 +34,7 @@ export function Home() {
   }, [featuredItems, offerItems, refreshBasket]);
 
   return (
-    <div className="shell home">
+    <div className="shell home" ref={home}>
       <Hero />
       <Categories items={categoryItems} status={categories.resource.status} selected={category} retry={categories.retry} />
       <FeaturedProducts items={visibleProducts} status={featured.resource.status}

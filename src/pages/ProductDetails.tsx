@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Minus, Plus, ShoppingBag, Store, Tag } from 'lucide-react';
 import { Link, Navigate, useOutletContext, useParams } from 'react-router-dom';
 import type { BasketContext } from '../App';
+import { MarketImage } from '../components/ProductCard';
 import { CatalogueMessage } from '../components/ProductSkeleton';
 import { loginDestination } from '../lib/auth-client';
 import { categoryName, imageAt, price, productLink, productPrice, savingsPercent, shopLink } from '../lib/catalogue';
@@ -17,9 +18,9 @@ function ProductInfo({ product, count, add }: { product: DetailedProduct; count:
   return (
     <article className="detail-grid" aria-labelledby="detail-title">
       <div className={'detail-photo product-category-' + product.category}>
-        <img src={imageAt(product.imageUrl, 900)} alt={product.name}
+        <MarketImage src={imageAt(product.imageUrl, 900)} alt={product.name} loading="eager" fetchPriority="high"
           srcSet={imageAt(product.imageUrl, 540) + ' 540w, ' + imageAt(product.imageUrl, 900) + ' 900w'}
-          sizes="(max-width: 760px) 100vw, 50vw" />
+          sizes="(max-width: 760px) calc(100vw - 64px), (max-width: 1376px) 46vw, 580px" />
         {product.salePrice !== null && <span className="discount-badge">{percent ? percent + '% off' : 'On sale'}</span>}
       </div>
       <div className="detail-content">

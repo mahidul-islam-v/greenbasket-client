@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowLeft, ArrowRight, Leaf, MoveUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { shopLink } from '../lib/catalogue';
+import { MarketImage } from './ProductCard';
+import { playMarketMotion } from './SectionReveal';
 
 export const slides = [
   {
@@ -32,15 +34,28 @@ export function moveSlide(index: number, direction: -1 | 1) {
 }
 
 export function Hero() {
-  const [index, setIndex] = useState(0);
+  const [{ index, direction }, setSlide] = useState<{ index: number; direction: -1 | 0 | 1 }>({ index: 0, direction: 0 });
+  const art = useRef<HTMLDivElement>(null);
   const slide = slides[index];
   const imageUrl = `https://images.unsplash.com/photo-${slide.photo}?auto=format&fit=crop&q=82`;
+
+  useEffect(() => {
+    if (direction && art.current) return playMarketMotion(art.current, `translateX(${direction * 11}px) scale(1.08)`, .3);
+  }, [index, direction]);
+
+  function changeSlide(step: -1 | 1, byPointer: boolean) {
+    setSlide((current) => ({ index: moveSlide(current.index, step), direction: byPointer ? step : 0 }));
+  }
 
   return (
     <section className={`hero hero-${slide.theme}`} aria-label="Featured market collections" aria-roledescription="carousel">
       <div className="hero-slide" key={slide.theme} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${slides.length}`}>
         <div className="hero-art">
-          <img src={`${imageUrl}&w=1100`} srcSet={`${imageUrl}&w=650 650w, ${imageUrl}&w=1100 1100w, ${imageUrl}&w=1400 1400w`} sizes="(max-width: 760px) 100vw, 62vw" alt={slide.alt} fetchPriority={index === 0 ? 'high' : 'auto'} />
+          <div className="hero-media" ref={art}>
+            <MarketImage src={`${imageUrl}&w=1100`} srcSet={`${imageUrl}&w=650 650w, ${imageUrl}&w=1100 1100w, ${imageUrl}&w=1400 1400w`}
+              sizes="(max-width: 760px) calc(100vw - 32px), (max-width: 1376px) 60vw, 807px"
+              alt={slide.alt} loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} />
+          </div>
           <span className="art-caption"><MoveUpRight size={14} aria-hidden="true" />{slide.caption}</span>
         </div>
         <div className="hero-copy">
@@ -53,12 +68,15 @@ export function Hero() {
       <div className="hero-controls" aria-label="Change featured collection">
         <div className="hero-dots">
           {slides.map((item, dot) => (
-            <button key={item.theme} type="button" aria-label={`Show ${item.label.toLowerCase()}`} aria-pressed={index === dot} onClick={() => setIndex(dot)}><span /></button>
+            <button key={item.theme} type="button" aria-label={`Show ${item.label.toLowerCase()}`} aria-pressed={index === dot}
+              onClick={(event) => {
+                if (dot !== index) setSlide({ index: dot, direction: event.detail === 0 ? 0 : dot < index ? -1 : 1 });
+              }}><span /></button>
           ))}
         </div>
         <div className="hero-arrows">
-          <button type="button" aria-label="Previous slide" onClick={() => setIndex((current) => moveSlide(current, -1))}><ArrowLeft size={19} aria-hidden="true" /></button>
-          <button type="button" aria-label="Next slide" onClick={() => setIndex((current) => moveSlide(current, 1))}><ArrowRight size={19} aria-hidden="true" /></button>
+          <button type="button" aria-label="Previous slide" onClick={(event) => changeSlide(-1, event.detail > 0)}><ArrowLeft size={19} aria-hidden="true" /></button>
+          <button type="button" aria-label="Next slide" onClick={(event) => changeSlide(1, event.detail > 0)}><ArrowRight size={19} aria-hidden="true" /></button>
         </div>
       </div>
       <span className="sr-only" aria-live="polite">{slide.label}, slide {index + 1} of {slides.length}</span>
