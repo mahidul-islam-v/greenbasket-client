@@ -48,6 +48,12 @@ describe('grocery assistant', () => {
     expect(html).toContain('href="/products/lentils"');
     expect(html).toContain('Red Lentils');
     expect(html).toContain('৳140');
+    expect(html).toContain('৳180');
     expect(html).toContain('500 g');
+    expect(html).toContain('North Market');
+    expect(html).toContain('Only 3 left');
+    expect(html).toContain('View details');
+    expect(html).toContain('https://example.test/lentils.jpg');
+    expect(html).toContain('alt=""');
   });
 });

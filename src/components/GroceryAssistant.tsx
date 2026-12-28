@@ -1,5 +1,6 @@
 import { ArrowUp, Leaf, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { AssistantError, askAssistant, assistantMessageLimit, assistantRequest, type AssistantResponse } from '../lib/assistant';
 import { AssistantProducts } from './AssistantProducts';
 
@@ -14,7 +15,8 @@ function catalogueMessage(result: AssistantResponse) {
   if (result.mode === 'assistant') return result.catalogue === 'unavailable' ? 'We couldn’t verify catalogue products just now.' : '';
   const status = result.reason === 'daily-limit' ? 'The assistant has reached its daily limit.' :
     result.reason === 'provider-busy' ? 'The assistant is busy right now.' :
-      result.reason === 'provider-timeout' ? 'The assistant took too long to reply.' : 'The assistant is temporarily unavailable.';
+      result.reason === 'provider-timeout' ? 'The assistant took too long to reply.' :
+        result.reason === 'invalid-response' ? 'The assistant couldn’t provide a verified reply.' : 'The assistant is temporarily unavailable.';
   return result.products.length ? status + ' Here are verified catalogue suggestions.' :
     status + ' No matching products were found in the catalogue.';
 }
@@ -31,6 +33,7 @@ export default function GroceryAssistant({ open, search, onClose }: { open: bool
   const [retryAt, setRetryAt] = useState(0);
   const lastQuestion = exchanges.at(-1)?.question;
   const lastResult = exchanges.at(-1)?.result;
+  const shopPath = '/shop' + (search ?? '');
 
   useEffect(() => {
     const node = dialog.current;
@@ -71,18 +74,21 @@ export default function GroceryAssistant({ open, search, onClose }: { open: bool
       ...(result?.mode === 'assistant' ? [{ role: 'assistant' as const, text: result.reply }] : []),
     ]);
     const controller = new AbortController();
+    const deadline = AbortSignal.timeout(20_000);
     request.current = controller;
-    setExchanges([...previous, { question }]);
+    setExchanges([...previous, { question, result: retry ? lastResult : undefined }]);
     setError(undefined);
-    setDraft('');
+    if (!retry) setDraft('');
     setBusy(true);
     field.current?.focus();
     try {
-      const response = await askAssistant(assistantRequest(question, history, search ? new URLSearchParams(search) : undefined), controller.signal);
+      const response = await askAssistant(assistantRequest(question, history, search ? new URLSearchParams(search) : undefined),
+        AbortSignal.any([controller.signal, deadline]));
       if (!controller.signal.aborted) setExchanges([...previous, { question, result: response }]);
     } catch (failure) {
       if (controller.signal.aborted) return;
-      const issue = failure instanceof AssistantError ? failure : new AssistantError('request-failed');
+      const issue = deadline.aborted ? new AssistantError('request-timeout') :
+        failure instanceof AssistantError ? failure : new AssistantError('request-failed');
       setError(issue);
       if (issue.retryAfter) setRetryAt(Date.now() + issue.retryAfter * 1000);
     } finally {
@@ -91,6 +97,10 @@ export default function GroceryAssistant({ open, search, onClose }: { open: bool
         setBusy(false);
       }
     }
+  }
+
+  function retryLatest() {
+    if (lastQuestion) void send(lastQuestion, true);
   }
 
   function submit(event: FormEvent) {
@@ -130,22 +140,39 @@ export default function GroceryAssistant({ open, search, onClose }: { open: bool
               ))}
             </div>
           </div>}
-          {exchanges.map(({ question, result }, index) => (
-            <div className="assistant-exchange" key={index} ref={index === exchanges.length - 1 ? latest : undefined}>
-              <p className="assistant-question"><span className="sr-only">You: </span>{question}</p>
-              {result && <div className="assistant-answer">
-                {result.mode === 'assistant' && <p className="assistant-reply"><span className="sr-only">GreenBasket: </span>{result.reply}</p>}
-                {catalogueMessage(result) && <p className="assistant-notice">{catalogueMessage(result)}</p>}
-                <AssistantProducts products={result.products} onVisit={onClose} />
-              </div>}
-              {index === exchanges.length - 1 && busy && <p className="assistant-notice">Working on your question…</p>}
-              {index === exchanges.length - 1 && error && <div className="assistant-error">
-                <p role="alert">{error.message}</p>
-                <button className="assistant-text-button" type="button" disabled={Boolean(retryAt)}
-                  onClick={() => { if (lastQuestion) void send(lastQuestion, true); }}>Try again</button>
-              </div>}
-            </div>
-          ))}
+          {exchanges.map(({ question, result }, index) => {
+            const current = index === exchanges.length - 1;
+            const notice = result ? catalogueMessage(result) : '';
+            const canRetry = current && !error && result && (result.mode === 'catalogue' ?
+              result.reason !== 'daily-limit' && result.reason !== 'assistant-unavailable' : result.catalogue === 'unavailable');
+            const canBrowse = notice && !result?.products.length;
+            return (
+              <div className="assistant-exchange" key={index} ref={current ? latest : undefined}>
+                <p className="assistant-question"><span className="sr-only">You: </span>{question}</p>
+                {result && <div className="assistant-answer">
+                  {result.mode === 'assistant' && <p className="assistant-reply"><span className="sr-only">GreenBasket: </span>{result.reply}</p>}
+                  {notice && <p className="assistant-notice">{notice}</p>}
+                  <AssistantProducts products={result.products} onVisit={onClose} />
+                  {(canRetry || canBrowse) && <div className="assistant-recovery">
+                    {canRetry && <button className="assistant-text-button" type="button"
+                      disabled={busy || Boolean(retryAt)} onClick={retryLatest}>
+                      {result.mode === 'assistant' ? 'Check catalogue again' : 'Try assistant again'}
+                    </button>}
+                    {canBrowse && <Link className="assistant-text-button" to={shopPath} onClick={onClose}>Browse the shop</Link>}
+                  </div>}
+                </div>}
+                {current && busy && <p className="assistant-notice">Working on your question…</p>}
+                {current && error && <div className="assistant-error">
+                  <p role="alert">{error.message}</p>
+                  <div className="assistant-recovery">
+                    <button className="assistant-text-button" type="button" disabled={Boolean(retryAt)} onClick={retryLatest}>Try again</button>
+                    {error.code === 'catalogue-unavailable' && !result && <Link className="assistant-text-button"
+                      to={shopPath} onClick={onClose}>Browse the shop</Link>}
+                  </div>
+                </div>}
+              </div>
+            );
+          })}
         </div>
         <div className="sr-only" role="status">
           {busy ? 'Working on your question.' : !error && lastResult ? 'GreenBasket’s reply is ready.' : ''}

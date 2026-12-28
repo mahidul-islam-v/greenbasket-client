@@ -19,6 +19,7 @@ const errors: Record<string, string> = {
   'invalid-message': 'Enter a grocery question of up to 600 characters.',
   'invalid-response': 'We couldn’t read the reply. Please try again.',
   'request-failed': 'Your question didn’t go through. Check your connection and try again.',
+  'request-timeout': 'Your question took too long to load. Please try again.',
 };
 
 export class AssistantError extends Error {
