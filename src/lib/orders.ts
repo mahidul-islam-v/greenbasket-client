@@ -7,11 +7,16 @@ export type OrderInput = Pick<CheckoutQuote, 'storeId' | 'cartVersion' | 'quoteI
   paymentMethod: PaymentChoice;
   delivery: Delivery;
 };
+export type FulfillmentStatus = 'awaiting-payment' | 'pending' | 'confirmed' | 'processing' | 'ready-for-delivery' |
+  'out-for-delivery' | 'sent' | 'delivered' | 'payment-review' | 'cancelled';
+export type StatusEvent = { status: FulfillmentStatus; at: string };
 export type Order = Pick<CheckoutQuote, 'storeId' | 'storeName' | 'currency' | 'subtotalPoisha' |
   'savingsPoisha' | 'deliveryPoisha' | 'totalPoisha'> & {
   id: string; orderNumber: string; paymentMethod: PaymentChoice; delivery: Delivery;
   paymentStatus: 'unpaid' | 'paid' | 'failed' | 'cancelled' | 'review';
-  fulfillmentStatus: 'awaiting-payment' | 'pending' | 'payment-review' | 'cancelled';
+  fulfillmentStatus: FulfillmentStatus;
+  canCancel?: boolean;
+  statusHistory?: StatusEvent[];
   lines: Pick<CartLine, 'productId' | 'name' | 'imageUrl' | 'quantity' | 'unit' | 'lineTotalPoisha'>[];
   paymentId?: string;
 };
@@ -38,7 +43,7 @@ export class OrderError extends CartError {
   }
 }
 
-async function orderRequest<T>(path: string, customerId: string, signal: AbortSignal, data?: object, key?: string): Promise<T> {
+export async function orderRequest<T>(path: string, customerId: string, signal: AbortSignal, data?: object, key?: string): Promise<T> {
   const headers = new Headers({ 'X-GreenBasket-Customer': customerId });
   if (data) headers.set('Content-Type', 'application/json');
   if (key) headers.set('Idempotency-Key', key);
@@ -69,6 +74,12 @@ export async function submitOrder(customerId: string, input: OrderInput, key: st
 export async function readOrder(customerId: string, id: string, signal: AbortSignal) {
   if (!validOrderRouteId(id)) throw new OrderError(404, 'ORDER_NOT_FOUND', 'Order not found.');
   const { order } = await orderRequest<{ order: Order }>(orderPath(id), customerId, signal);
+  return checkOrder(order, id);
+}
+
+export async function cancelOrder(customerId: string, id: string, signal: AbortSignal) {
+  if (!idPattern.test(id)) throw new OrderError(404, 'ORDER_NOT_FOUND', 'Order not found.');
+  const { order } = await orderRequest<{ order: Order }>('/customer' + orderPath(id) + '/cancel', customerId, signal, {});
   return checkOrder(order, id);
 }
 

@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { DashboardSidebar } from './DashboardSidebar';
 import type { Account } from '../lib/auth-client';
@@ -8,15 +8,16 @@ import { InventoryError, managerLoginDestination, storePath, useInventory, type 
 export function DashboardLayout() {
   const account = useOutletContext<Account>();
   const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  if (account.dashboard !== 'manager') return <Outlet context={account} />;
 
   return (
-    <div className="shell manager-workspace" data-collapsed={collapsed}>
-      <DashboardSidebar collapsed={collapsed} mobileOpen={mobileOpen}
-        toggleCollapsed={() => setCollapsed((open) => !open)}
-        toggleMobile={() => setMobileOpen((open) => !open)} closeMobile={() => setMobileOpen(false)} />
-      <div className="manager-content"><Outlet context={account} /></div>
+    <div className="shell manager-workspace dashboard-workspace" data-collapsed={collapsed}>
+      <DashboardSidebar key={account.user.id} role={account.dashboard} collapsed={collapsed}
+        toggleCollapsed={() => setCollapsed((open) => !open)} />
+      <div className="manager-content">
+        <Suspense fallback={<p className="manager-state" role="status">Loading dashboard page…</p>}>
+          <Outlet context={account} />
+        </Suspense>
+      </div>
     </div>
   );
 }

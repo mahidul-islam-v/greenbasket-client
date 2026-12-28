@@ -53,3 +53,11 @@ describe('order result and payment controls', () => {
     }
   });
 });
+
+describe('customer order cancellation result', () => {
+  it('shows a cancelled COD order without implying payment is due', () => {
+    expect(orderResultContent({ ...order, paymentMethod: 'cod', fulfillmentStatus: 'cancelled' })).toMatchObject({
+      kind: 'cancelled', title: 'Order cancelled',
+    });
+  });
+});

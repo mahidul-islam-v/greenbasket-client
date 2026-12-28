@@ -70,6 +70,7 @@ function ProfileMenu({ user, closeNavigation, onSignOut }: {
       <div className="profile-panel">
         <div className="profile-identity"><strong>{user.name}</strong><span>{user.email}</span></div>
         <Link to="/dashboard" onClick={() => { close(); closeNavigation(); }}><LayoutDashboard size={17} aria-hidden="true" />Dashboard</Link>
+        <Link to="/dashboard/profile" onClick={() => { close(); closeNavigation(); }}><UserRound size={17} aria-hidden="true" />Profile</Link>
         <button type="button" onClick={() => void logout()} disabled={busy}><LogOut size={17} aria-hidden="true" />{busy ? 'Logging out…' : 'Log out'}</button>
       </div>
     </details>

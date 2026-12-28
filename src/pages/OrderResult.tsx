@@ -1,14 +1,22 @@
-import { ArrowRight, CircleAlert, CircleCheck, Clock3, Store } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, CircleCheck, Clock3, Store, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { OrderSummary } from '../components/OrderSummary';
 import type { CustomerContext } from '../components/ProtectedRoute';
 import { loginDestination } from '../lib/auth-client';
 import { checkoutPath } from '../lib/cart';
-import { clearFinishedOrder, OrderError, orderPath, readOrder, readPayment, startPayment,
+import { customerHistoryPath, formatOrderDate, fulfillmentLabels } from '../lib/dashboard';
+import { cancelOrder, clearFinishedOrder, OrderError, orderPath, readOrder, readPayment, startPayment,
   type Order, type Payment } from '../lib/orders';
 
 export function orderResultContent(order: Order, payment?: Payment) {
+  if (order.paymentMethod === 'cod' && order.fulfillmentStatus === 'cancelled') return {
+    kind: 'cancelled', title: 'Order cancelled', message: 'The store will not deliver this order.',
+  };
+  if (order.paymentMethod === 'cod' && order.fulfillmentStatus === 'delivered') return {
+    kind: 'success', title: 'Order delivered', message: 'Your groceries have been delivered.',
+  };
   if (order.paymentMethod === 'cod') return {
     kind: 'success', title: 'Order placed', message: 'Pay when your groceries arrive.',
   };
@@ -39,13 +47,18 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
   const [attempt, setAttempt] = useState(0);
   const [checking, setChecking] = useState(true);
   const [starting, setStarting] = useState(false);
+  const [cancelDialog, setCancelDialog] = useState<HTMLButtonElement>();
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string>();
+  const [cancelNotice, setCancelNotice] = useState<string>();
   const action = useRef<AbortController | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const initialFocus = useRef(false);
   const basketRefreshed = useRef(false);
   const settled = order && (order.paymentMethod === 'cod' ||
     ['paid', 'failed', 'cancelled', 'expired'].includes(payment?.status ?? order.paymentStatus));
-  const successful = order && (order.paymentMethod === 'cod' || (payment?.status ?? order.paymentStatus) === 'paid');
+  const successful = order && (order.paymentMethod === 'cod' ? order.fulfillmentStatus !== 'cancelled'
+    : (payment?.status ?? order.paymentStatus) === 'paid');
 
   useEffect(() => () => action.current?.abort(), []);
   useEffect(() => {
@@ -53,6 +66,9 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
     initialFocus.current = true;
     heading.current?.focus();
   }, [order]);
+  useEffect(() => {
+    if (cancelNotice) heading.current?.focus();
+  }, [cancelNotice]);
   useEffect(() => {
     if (order && settled) clearFinishedOrder(customerId, order.storeId, order.id, id);
     if (successful && !basketRefreshed.current) {
@@ -72,8 +88,14 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
         if (signal.aborted) return;
         setPayment(next);
         setError(undefined);
-        if (next.status === 'pending' || (next.status === 'review' && !next.needsReview)) {
-          timer = setTimeout(() => void checkPayment(current), 8000);
+        const paymentState = next.status === 'pending' ? 'unpaid' : next.status === 'expired' ? 'cancelled' : next.status;
+        let updated = current;
+        if (current.paymentStatus !== paymentState) {
+          updated = await readOrder(customerId, current.id, signal).catch(() => current);
+          if (!signal.aborted) setOrder(updated);
+        }
+        if (!signal.aborted && (next.status === 'pending' || (next.status === 'review' && !next.needsReview))) {
+          timer = setTimeout(() => void checkPayment(updated), 8000);
         }
       } catch (failure) {
         if (!signal.aborted) setError(failure instanceof Error ? failure : new Error('Payment status is temporarily unavailable.'));
@@ -136,6 +158,38 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
     }
   }
 
+  async function confirmCancellation() {
+    if (!order?.canCancel || action.current) return;
+    const controller = new AbortController();
+    action.current = controller;
+    setCancelling(true);
+    setCancelError(undefined);
+    setCancelNotice(undefined);
+    try {
+      const cancelled = await cancelOrder(customerId, order.id, controller.signal);
+      if (!controller.signal.aborted) {
+        setOrder(cancelled);
+        setCancelDialog(undefined);
+        setCancelNotice('This order has been cancelled.');
+        basket.retry();
+      }
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      if (failure instanceof OrderError && failure.code === 'ORDER_NOT_CANCELLABLE') {
+        setCancelDialog(undefined);
+        setCancelNotice(failure.message);
+        checkAgain();
+      } else {
+        setCancelError(failure instanceof Error ? failure.message : 'We couldn’t cancel your order. Try again.');
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        action.current = undefined;
+        setCancelling(false);
+      }
+    }
+  }
+
   const status = error instanceof OrderError ? error.status : undefined;
   const canRetry = payment?.canRetry ?? (order?.paymentStatus === 'cancelled' || order?.paymentStatus === 'failed');
   const errorMessage = status === 404 && order ? 'Payment status is temporarily unavailable.' : error?.message;
@@ -153,15 +207,18 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
   );
 
   const { kind, title, message } = orderResultContent(order, payment);
+  const timeline = order.statusHistory ?? [];
   const Icon = kind === 'success' ? CircleCheck : kind === 'pending' ? Clock3 : CircleAlert;
   return (
     <div className="shell basket-shell">
+      <Link className="detail-back" to={customerHistoryPath}><ArrowLeft size={18} aria-hidden="true" />My orders</Link>
       <header className="basket-heading order-result-heading">
         <span className={'order-result-icon order-result-' + kind}><Icon size={28} aria-hidden="true" /></span>
         <h1 tabIndex={-1} ref={heading}>{title}</h1>
         <p role="status">{message}</p>
       </header>
       {error && <p className="basket-feedback" role="alert">{errorMessage}</p>}
+      {cancelNotice && order.fulfillmentStatus !== 'cancelled' && <p className="basket-feedback" role="alert">{cancelNotice}</p>}
       <div className="checkout-layout">
         <section className="checkout-card checkout-review order-result-details" aria-labelledby="order-result-reference">
           <div>
@@ -174,12 +231,26 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
               {order.delivery.city && <><br />{order.delivery.city} {order.delivery.postcode}</>}</p>
             <p>{order.delivery.phone}</p>
           </div>
+          <div>
+            <h3>Order timeline</h3>
+            {timeline.length ? <ol className="order-timeline">
+              {timeline.map(({ at, status }, index) => <li key={at + ':' + index}
+                aria-current={index === timeline.length - 1 ? 'step' : undefined}>
+                <strong>{fulfillmentLabels[status]}</strong><time dateTime={at}>{formatOrderDate(at, 'time')}</time>
+              </li>)}
+            </ol> : <p>{fulfillmentLabels[order.fulfillmentStatus]}</p>}
+          </div>
           <div className="order-result-actions">
             {status === 401 && <Link className="button dark-button" to={loginDestination(orderPath(order.id))}>Log in</Link>}
             {payment?.canContinue && <button type="button" className="button dark-button"
               disabled={starting || checking} onClick={() => void continuePayment()}>
               {starting ? 'Opening SSLCommerz…' : 'Continue to payment'}
             </button>}
+            {order.canCancel && <button className="manager-danger" type="button"
+              onClick={(event) => {
+                setCancelError(undefined);
+                setCancelDialog(event.currentTarget);
+              }}>Cancel order</button>}
             {canRetry && <Link className="button dark-button" to={checkoutPath(order.storeId)}>Review basket and retry</Link>}
             {(error || kind === 'pending' || (kind === 'review' && !payment?.needsReview)) && status !== 401 &&
               <button type="button" className="button basket-secondary" disabled={starting || checking} onClick={checkAgain}>
@@ -192,6 +263,12 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
         </section>
         <OrderSummary summary={order} showLines title="Order summary" />
       </div>
+      {cancelDialog && <ConfirmDialog title="Cancel this order?" pending={cancelling} error={cancelError}
+        invoker={cancelDialog} fallbackFocus={() => heading.current} onCancel={() => setCancelDialog(undefined)}
+        onConfirm={() => void confirmCancellation()} icon={XCircle} cancelLabel="Keep order"
+        confirmLabel="Cancel order" pendingLabel="Cancelling…" pendingStatus="Cancelling order…">
+        We’ll tell the store this order is cancelled. You can place a new order from the market.
+      </ConfirmDialog>}
     </div>
   );
 }

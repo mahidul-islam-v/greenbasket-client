@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import type { BasketContext } from '../lib/cart';
-import { apiFetch, loginDestination, unavailableMessage, type Account } from '../lib/auth-client';
+import { apiFetch, authClient, loginDestination, unavailableMessage, type Account } from '../lib/auth-client';
 import { managerLoginDestination, managerReturnPath } from '../lib/inventory';
 
 type Result =
@@ -13,16 +13,20 @@ export type CustomerContext = { account: Account; basket: BasketContext };
 export function ProtectedRoute({ product = false, customer = false }: { product?: boolean; customer?: boolean }) {
   const { pathname, search, hash, key } = useLocation();
   const basket = useOutletContext<BasketContext>();
-  const basketCustomer = customer ? basket.customerId : undefined;
-  const requestKey = customer ? key + ':' + (basketCustomer ?? '') : key;
-  const [loaded, setLoaded] = useState<{ key: string; result: Result }>();
+  const session = authClient.useSession();
+  const sessionId = session.data?.user.id;
+  const checkingSession = session.isPending && !sessionId;
+  const identity = JSON.stringify([sessionId, customer ? basket.customerId : undefined]);
+  const [loaded, setLoaded] = useState<{ key: string; identity: string; result: Result }>();
   const [retry, setRetry] = useState(0);
-  const result: Result = loaded && ((!product && !customer) || loaded.key === requestKey) ? loaded.result : { state: 'loading' };
+  const result: Result = !checkingSession && loaded?.identity === identity &&
+    ((!product && !customer) || loaded.key === key) ? loaded.result : { state: 'loading' };
 
   useEffect(() => {
+    if (checkingSession) return;
     const controller = new AbortController();
     function finish(result: Result) {
-      if (!controller.signal.aborted) setLoaded({ key: requestKey, result });
+      if (!controller.signal.aborted) setLoaded({ key, identity, result });
     }
     async function load() {
       try {
@@ -33,6 +37,7 @@ export function ProtectedRoute({ product = false, customer = false }: { product?
         }
         if (!response.ok) throw new Error('Account request failed');
         const account = await response.json() as Account;
+        if (!account.user?.id || (sessionId && account.user.id !== sessionId)) throw new Error('Account changed');
         finish({ state: 'signed-in', account });
       } catch {
         finish({ state: 'error' });
@@ -40,7 +45,7 @@ export function ProtectedRoute({ product = false, customer = false }: { product?
     }
     void load();
     return () => controller.abort();
-  }, [requestKey, retry]);
+  }, [checkingSession, identity, key, retry, sessionId]);
 
   if (result.state === 'guest') {
     const next = product ? pathname : pathname + search + hash;

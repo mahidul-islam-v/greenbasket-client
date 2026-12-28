@@ -35,3 +35,15 @@ describe('account form validation and redirect targets', () => {
     expect(new URL(loginDestination(path), 'https://market.test').searchParams.get('next')).toBe(path);
   });
 });
+
+describe('customer dashboard login return paths', () => {
+  it.each(['/dashboard/profile', '/dashboard/orders', '/dashboard/orders?page=2'])('restores %s', (target) => {
+    expect(safeAccountReturn(target)).toBe(target);
+    expect(new URL(loginDestination(target), 'https://market.test').searchParams.get('next')).toBe(target);
+  });
+
+  it.each(['/dashboard/orders?page=0', '/dashboard/orders?page=2&next=//example.test',
+    '/dashboard/profile/..', '/dashboard/orders?page=1&page=2'])('rejects unsupported targets %s', (target) => {
+    expect(safeAccountReturn(target)).toBe('/dashboard');
+  });
+});

@@ -1,6 +1,6 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2, type LucideIcon } from 'lucide-react';
 
 type FocusTarget = Pick<HTMLElement, 'focus' | 'isConnected'>;
 
@@ -15,7 +15,11 @@ export function cancelConfirmation(
   focusTarget?.focus();
 }
 
-export function ConfirmDialog({ title, children, pending, error, invoker, fallbackFocus, onCancel, onConfirm }: {
+export function ConfirmDialog({
+  title, children, pending, error, invoker, fallbackFocus, onCancel, onConfirm,
+  confirmLabel = 'Delete product', pendingLabel = 'Deleting…', pendingStatus = 'Deleting product…',
+  cancelLabel = 'Cancel', icon: Icon = Trash2,
+}: {
   title: string;
   children: ReactNode;
   pending: boolean;
@@ -24,6 +28,11 @@ export function ConfirmDialog({ title, children, pending, error, invoker, fallba
   fallbackFocus: () => HTMLElement | null;
   onCancel: () => void;
   onConfirm: () => void;
+  confirmLabel?: string;
+  pendingLabel?: string;
+  pendingStatus?: string;
+  cancelLabel?: string;
+  icon?: LucideIcon;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -45,15 +54,15 @@ export function ConfirmDialog({ title, children, pending, error, invoker, fallba
     <dialog ref={dialog} className="manager-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}
       onCancel={(event) => { event.preventDefault(); dismiss(); }}>
       <div className="manager-dialog-body">
-        <span className="manager-dialog-icon"><Trash2 size={23} aria-hidden="true" /></span>
+        <span className="manager-dialog-icon"><Icon size={23} aria-hidden="true" /></span>
         <h2 id={titleId}>{title}</h2>
         <p id={descriptionId}>{children}</p>
         {error && <p className="manager-delete-error" role="alert">{error}</p>}
-        {pending && <span className="sr-only" role="status">Deleting product…</span>}
+        {pending && <span className="sr-only" role="status">{pendingStatus}</span>}
         <div className="manager-dialog-actions">
-          <button type="button" className="manager-secondary" ref={cancel} disabled={pending} onClick={dismiss}>Cancel</button>
+          <button type="button" className="manager-secondary" ref={cancel} disabled={pending} onClick={dismiss}>{cancelLabel}</button>
           <button type="button" className="manager-danger" aria-disabled={pending} onClick={() => { if (!pending) onConfirm(); }}>
-            {pending ? 'Deleting…' : 'Delete product'}
+            {pending ? pendingLabel : confirmLabel}
           </button>
         </div>
       </div>
