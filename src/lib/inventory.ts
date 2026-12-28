@@ -52,6 +52,7 @@ const apiOrigin = import.meta.env.VITE_API_URL?.trim().replace(/\/$/, '') ?? '';
 const unavailable = 'Inventory services are temporarily unavailable.';
 const accountRequired = 'Log in to continue.';
 const permissionRequired = 'Your account needs access to an active store.';
+export const managerOrdersPath = '/dashboard/manage-orders';
 export const storePath = '/dashboard/my-store';
 export const addProductPath = storePath + '/add';
 

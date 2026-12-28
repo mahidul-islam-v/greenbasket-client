@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './auth-client';
+import { managerOrdersPath } from './inventory';
 import { OrderError, orderRequest, type FulfillmentStatus, type Order } from './orders';
 
 export type OrderRow = Pick<Order, 'id' | 'orderNumber' | 'storeName' | 'currency' | 'totalPoisha' |
@@ -34,6 +35,38 @@ export async function managerRequest<T>(path: string, managerId: string, signal:
       typeof result?.message === 'string' ? result.message : 'We couldn’t load your store dashboard. Try again.');
   }
   return result as T;
+}
+
+export type ManagerOrderRow = OrderRow & { customerName: string };
+export type ManagerOrder = ManagerOrderRow & Pick<Order, 'lines' | 'subtotalPoisha' | 'savingsPoisha' | 'deliveryPoisha'> & {
+  delivery?: Order['delivery']; statusHistory: NonNullable<Order['statusHistory']>;
+};
+export type ManagerOrderDetail = {
+  order: ManagerOrder;
+  actions: { nextStatus: FulfillmentStatus | null; canCancel: boolean; canCollect: boolean };
+};
+export type ManagerOrders = {
+  store: { id: string; name: string }; orders: ManagerOrderRow[]; total: number; page: number; pageSize: number;
+};
+
+export { managerOrdersPath };
+
+export function managerOrderPath(id: string, page = 1) {
+  return managerOrdersPath + '/' + encodeURIComponent(id) + (page > 1 ? '?page=' + page : '');
+}
+
+export function managerScopedRequest<T>(
+  path: string, managerId: string, storeId: string, signal: AbortSignal, options?: RequestInit,
+) {
+  const headers = new Headers(options?.headers);
+  headers.set('X-GreenBasket-Store', storeId);
+  return managerRequest<T>(path, managerId, signal, { ...options, headers });
+}
+
+export function useManagerResource<T>(path: string, managerId: string, storeId: string) {
+  const load = useCallback(<Data>(url: string, accountId: string, signal: AbortSignal) =>
+    managerScopedRequest<Data>(url, accountId, storeId, signal), [storeId]);
+  return useDashboardResource<T>(path, managerId, load);
 }
 
 export const customerHistoryPath = '/dashboard/orders';

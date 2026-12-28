@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation, useOutletContext, useSearchParams } from '
 import { OrderList } from '../components/OrderList';
 import { loginDestination, type Account } from '../lib/auth-client';
 import { customerHistoryPath, formatOrderDate, managerRequest, useDashboardResource,
-  type ChartDay, type CustomerDashboard, type ManagerDashboard, type SalesDay } from '../lib/dashboard';
+  managerOrderPath, managerOrdersPath, type ChartDay, type CustomerDashboard, type ManagerDashboard, type SalesDay } from '../lib/dashboard';
 import { addProductPath, editProductPath, managerReturnPath, storePath } from '../lib/inventory';
 import type { OrderError } from '../lib/orders';
 
@@ -227,8 +227,11 @@ function ManagerDashboardData({ dashboard }: { dashboard: ManagerDashboard }) {
     <ManagerSalesChart days={dashboard.days} />
     <div className="manager-overview-panels">
       <section className="dashboard-panel" aria-labelledby="manager-recent-orders">
-        <div className="dashboard-panel-heading"><h2 id="manager-recent-orders">Recent incoming orders</h2></div>
-        {dashboard.recentOrders.length ? <OrderList orders={dashboard.recentOrders} orderHref={null} showStore={false} /> :
+        <div className="dashboard-panel-heading">
+          <h2 id="manager-recent-orders">Recent incoming orders</h2>
+          <Link className="manager-secondary" to={managerOrdersPath}>View all orders<ArrowRight size={17} aria-hidden="true" /></Link>
+        </div>
+        {dashboard.recentOrders.length ? <OrderList orders={dashboard.recentOrders} orderHref={managerOrderPath} showStore={false} /> :
           <p className="dashboard-muted">Incoming orders will appear here when customers order from your store.</p>}
       </section>
       <section className="dashboard-panel" aria-labelledby="manager-stock-alerts">

@@ -15,6 +15,7 @@ import { EditProduct } from './pages/manager/EditProduct';
 import { MyStore } from './pages/manager/MyStore';
 
 const Dashboard = lazy(() => import('./pages/Dashboard').then(({ Dashboard }) => ({ default: Dashboard })));
+const ManageOrders = lazy(() => import('./pages/manager/ManageOrders').then(({ ManageOrders }) => ({ default: ManageOrders })));
 const MyOrders = lazy(() => import('./pages/MyOrders').then(({ MyOrders }) => ({ default: MyOrders })));
 const Profile = lazy(() => import('./pages/Profile').then(({ Profile }) => ({ default: Profile })));
 const Cart = lazy(() => import('./pages/Cart').then(({ Cart }) => ({ default: Cart })));
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
             { index: true, element: <Dashboard /> },
             { path: 'profile', element: <Profile /> },
             { path: 'orders', element: <MyOrders /> },
+            { path: 'manage-orders/:id?', element: <ManageOrders /> },
             {
               path: 'my-store',
               element: <ManagerStoreRoute />,

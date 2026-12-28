@@ -22,6 +22,7 @@ export function passwordMeetsPolicy(password: string) {
 export function safeAccountReturn(target: string | null) {
   if (target && !/[\u0000-\u001f\u007f]/.test(target) &&
       (/^\/dashboard\/?(?:[?#][^\\]*)?$/.test(target) || /^\/products\/[a-z\d_-]{1,128}$/i.test(target) ||
+        /^\/dashboard\/manage-orders(?:\/[a-f\d]{24})?(?:\?page=[1-9]\d{0,7})?$/.test(target) ||
         target === '/dashboard/profile' || /^\/dashboard\/orders(?:\?page=[1-9]\d{0,7})?$/.test(target) ||
         target === '/cart' || target === '/checkout' || /^\/checkout\?store=[a-z\d_-]{1,128}$/i.test(target) ||
         /^\/orders\/(?:[a-f\d]{24}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})$/i.test(target))) return target;

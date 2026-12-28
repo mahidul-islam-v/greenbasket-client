@@ -2,25 +2,41 @@ import { ArrowLeft, ArrowRight, CircleAlert, CircleCheck, Clock3, Store, XCircle
 import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { OrderTimeline } from '../components/OrderList';
 import { OrderSummary } from '../components/OrderSummary';
 import type { CustomerContext } from '../components/ProtectedRoute';
 import { loginDestination } from '../lib/auth-client';
 import { checkoutPath } from '../lib/cart';
-import { customerHistoryPath, formatOrderDate, fulfillmentLabels } from '../lib/dashboard';
+import { customerHistoryPath, paymentLabels } from '../lib/dashboard';
 import { cancelOrder, clearFinishedOrder, OrderError, orderPath, readOrder, readPayment, startPayment,
-  type Order, type Payment } from '../lib/orders';
+  type FulfillmentStatus, type Order, type Payment } from '../lib/orders';
+
+const deliveryUpdates: Partial<Record<FulfillmentStatus, { title: string; message: string }>> = {
+  confirmed: { title: 'Order accepted', message: 'The store accepted your order.' },
+  processing: { title: 'Order being prepared', message: 'The store is preparing your groceries.' },
+  'ready-for-delivery': { title: 'Order ready for delivery', message: 'Your groceries are packed and ready to go.' },
+  'out-for-delivery': { title: 'Order out for delivery', message: 'Your groceries are on their way.' },
+  delivered: { title: 'Order delivered', message: 'Your groceries have been delivered.' },
+};
 
 export function orderResultContent(order: Order, payment?: Payment) {
   if (order.paymentMethod === 'cod' && order.fulfillmentStatus === 'cancelled') return {
     kind: 'cancelled', title: 'Order cancelled', message: 'The store will not deliver this order.',
   };
-  if (order.paymentMethod === 'cod' && order.fulfillmentStatus === 'delivered') return {
-    kind: 'success', title: 'Order delivered', message: 'Your groceries have been delivered.',
-  };
+  const status = payment?.status ?? order.paymentStatus;
+  const fulfillment = order.fulfillmentStatus === 'sent' ? 'out-for-delivery' : order.fulfillmentStatus;
+  const delivery = deliveryUpdates[fulfillment];
+  if (delivery && status === 'review') {
+    return { kind: 'review', title: delivery.title, message: delivery.message + ' Payment is under review.' };
+  }
+  if (delivery && (order.paymentMethod === 'cod' || status === 'paid')) {
+    const paymentMessage = order.paymentMethod === 'cod' && fulfillment === 'delivered' && status === 'paid' ?
+      ' Payment collected.' : '';
+    return { kind: 'success', title: delivery.title, message: delivery.message + paymentMessage };
+  }
   if (order.paymentMethod === 'cod') return {
     kind: 'success', title: 'Order placed', message: 'Pay when your groceries arrive.',
   };
-  const status = payment?.status ?? order.paymentStatus;
   switch (status) {
     case 'paid':
       return { kind: 'success', title: 'Payment confirmed', message: 'Your order is confirmed and will be prepared for delivery.' };
@@ -207,7 +223,7 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
   );
 
   const { kind, title, message } = orderResultContent(order, payment);
-  const timeline = order.statusHistory ?? [];
+  const canRefresh = kind === 'success' && order.fulfillmentStatus !== 'delivered';
   const Icon = kind === 'success' ? CircleCheck : kind === 'pending' ? Clock3 : CircleAlert;
   return (
     <div className="shell basket-shell">
@@ -224,6 +240,8 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
           <div>
             <h2 id="order-result-reference">Order {order.orderNumber}</h2>
             <p><Store size={17} aria-hidden="true" />{order.storeName}</p>
+            <p>{order.paymentMethod === 'cod' ? 'Cash on delivery' : 'Online payment'} · {order.paymentMethod === 'cod' &&
+              order.fulfillmentStatus === 'cancelled' ? 'No payment collected' : paymentLabels[order.paymentStatus]}</p>
           </div>
           <div>
             <h3>Deliver to</h3>
@@ -233,12 +251,7 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
           </div>
           <div>
             <h3>Order timeline</h3>
-            {timeline.length ? <ol className="order-timeline">
-              {timeline.map(({ at, status }, index) => <li key={at + ':' + index}
-                aria-current={index === timeline.length - 1 ? 'step' : undefined}>
-                <strong>{fulfillmentLabels[status]}</strong><time dateTime={at}>{formatOrderDate(at, 'time')}</time>
-              </li>)}
-            </ol> : <p>{fulfillmentLabels[order.fulfillmentStatus]}</p>}
+            <OrderTimeline events={order.statusHistory} status={order.fulfillmentStatus} />
           </div>
           <div className="order-result-actions">
             {status === 401 && <Link className="button dark-button" to={loginDestination(orderPath(order.id))}>Log in</Link>}
@@ -251,6 +264,8 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
                 setCancelError(undefined);
                 setCancelDialog(event.currentTarget);
               }}>Cancel order</button>}
+            {canRefresh && !error && <button type="button" className="button basket-secondary" disabled={checking}
+              onClick={checkAgain}>{checking ? 'Refreshing order…' : 'Refresh order'}</button>}
             {canRetry && <Link className="button dark-button" to={checkoutPath(order.storeId)}>Review basket and retry</Link>}
             {(error || kind === 'pending' || (kind === 'review' && !payment?.needsReview)) && status !== 401 &&
               <button type="button" className="button basket-secondary" disabled={starting || checking} onClick={checkAgain}>

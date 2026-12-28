@@ -1403,7 +1403,6 @@ body:has(.shop-filter-dialog[open]) { overflow: hidden; }
 .dashboard-order-list[data-layout="manager"] .dashboard-order-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dashboard-order-list[data-layout="manager"] .dashboard-order-row :is(.dashboard-order-status, .dashboard-order-total) { grid-column: auto; }
 .dashboard-order-list[data-layout="manager"] .dashboard-order-reference { grid-column: 1 / -1; }
-.dashboard-order-list[data-layout="manager"] .dashboard-order-reference strong { display: block; }
 .dashboard-order-list[data-layout="manager"] .dashboard-order-total { text-align: start; }
 .manager-stock-alerts { list-style: none; margin: 10px 0 0; padding: 0; }
 .manager-stock-alerts li {
@@ -1426,4 +1425,56 @@ body:has(.shop-filter-dialog[open]) { overflow: hidden; }
 }
 @container manager-overview (min-width: 960px) {
   .manager-overview-panels { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+}
+
+.manager-orders-page { container: manager-orders / inline-size; }
+.manager-orders-panel { padding-block-end: 20px; }
+.manager-orders-table { width: 100%; border-collapse: collapse; text-align: start; margin-block-start: 12px; }
+.manager-orders-table :is(th, td) { padding: 10px 8px; text-align: start; overflow-wrap: anywhere; font-size: 14px; }
+.manager-orders-table thead th {
+  background: #edf1dc; padding-block: 12px; font-size: 13px; color: var(--forest);
+}
+.manager-orders-table thead th:first-child { border-start-start-radius: 9px; border-end-start-radius: 9px; }
+.manager-orders-table thead th:last-child { border-start-end-radius: 9px; border-end-end-radius: 9px; }
+.manager-orders-table tbody tr:not(:last-child) { border-block-end: 1px solid #e1e5d6; }
+.manager-order-link {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--forest);
+  font-weight: 790; text-decoration: underline; text-underline-offset: 3px;
+}
+.manager-order-link svg { flex: none; }
+.manager-order-payment { display: block; }
+.manager-order-cell-label { display: none; }
+.manager-order-back {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content;
+  font-size: 14px; font-weight: 700; color: var(--forest); text-decoration: underline; text-underline-offset: 3px;
+}
+.manager-order-detail-layout, .manager-order-detail-main { display: grid; gap: 16px; align-items: start; }
+.manager-order-detail-layout > * { min-width: 0; }
+.manager-order-detail-layout .order-summary { position: static; }
+.manager-order-statuses, .manager-order-actions { display: flex; align-items: start; flex-wrap: wrap; gap: 14px 22px; }
+.manager-order-statuses { margin: 12px 0 0; }
+.manager-order-statuses dt { margin-block-end: 5px; font-size: 13px; color: var(--muted); }
+.manager-order-statuses dd { margin: 0; font-size: 14px; }
+.manager-order-actions { gap: 8px; margin-block-start: 16px; }
+.manager-dialog[data-confirm-tone="primary"] .manager-dialog-icon { background: #eef4da; color: var(--forest); }
+.manager-dialog .manager-primary[aria-disabled="true"] { opacity: .7; cursor: wait; }
+.manager-order-contact address {
+  display: grid; gap: 5px; margin-block-start: 10px; font-style: normal; line-height: 1.45; overflow-wrap: anywhere;
+}
+.manager-order-contact a {
+  display: inline-flex; align-items: center; width: fit-content; min-height: 44px; color: var(--forest);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.manager-order-help { margin-block-start: 10px; }
+@container manager-orders (min-width: 730px) {
+  .manager-order-detail-layout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}
+@container manager-orders (max-width: 680px) {
+  .manager-orders-table { display: block; }
+  .manager-orders-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .manager-orders-table tbody { display: block; }
+  .manager-orders-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 8px 0 14px; }
+  .manager-orders-table tbody :is(th, td) { padding: 0; min-width: 0; }
+  .manager-orders-table tbody th { grid-column: 1 / -1; }
+  .manager-order-cell-label { display: block; margin-block-end: 2px; color: var(--muted); font-size: 13px; }
 }

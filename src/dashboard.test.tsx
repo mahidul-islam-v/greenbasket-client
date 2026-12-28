@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { OrderList } from './components/OrderList';
 import { customerHistoryPage, type OrderRow } from './lib/dashboard';
+import { ManagerOrdersTable } from './pages/manager/ManageOrders';
 import { ManagerSalesChart, OrdersChart } from './pages/Dashboard';
 
 describe('customer dashboard views', () => {
@@ -34,6 +35,23 @@ describe('customer dashboard views', () => {
 
   it.each([['', 1], ['?page=2', 2], ['?page=0', 1], ['?page=3&page=4', 1]])('parses history page %s', (query, page) => {
     expect(customerHistoryPage(new URLSearchParams(query))).toBe(page);
+  });
+});
+
+describe('manager order table', () => {
+  it('renders scoped columns, readable states, and a detail link that retains the list page', () => {
+    const id = 'b'.repeat(24);
+    const html = renderToStaticMarkup(<MemoryRouter><ManagerOrdersTable page={2} orders={[{
+      id, orderNumber: 'GB-002', storeName: 'Orchard Market', customerName: 'Maya Fixture', currency: 'BDT',
+      paymentMethod: 'cod', paymentStatus: 'unpaid', fulfillmentStatus: 'ready-for-delivery',
+      totalPoisha: 12000, createdAt: '2026-06-15T18:00:00Z',
+    }]} /></MemoryRouter>);
+    expect(html).toContain('/dashboard/manage-orders/' + id + '?page=2');
+    expect(html).toContain('Maya Fixture');
+    expect(html).toContain('Cash on delivery');
+    expect(html).toContain('Ready for delivery');
+    expect(html.match(/scope="col"/g)).toHaveLength(6);
+    expect(html).toContain('scope="row"');
   });
 });
 

@@ -61,3 +61,15 @@ describe('customer order cancellation result', () => {
     });
   });
 });
+
+describe('fulfilled customer order results', () => {
+  it('shows cash collection and fulfillment separately', () => {
+    const order = { paymentMethod: 'cod', fulfillmentStatus: 'delivered', paymentStatus: 'paid' } as const;
+    expect(orderResultContent(order as Order)).toMatchObject({ title: 'Order delivered', message: expect.stringContaining('Payment collected') });
+  });
+
+  it('leads with fulfillment once a verified online order is out for delivery', () => {
+    const order = { paymentMethod: 'sslcommerz', fulfillmentStatus: 'out-for-delivery', paymentStatus: 'paid' } as const;
+    expect(orderResultContent(order as Order)).toMatchObject({ title: 'Order out for delivery' });
+  });
+});

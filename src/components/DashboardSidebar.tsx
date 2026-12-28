@@ -3,14 +3,14 @@ import { LayoutDashboard, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, Sh
 import { useEffect, useId, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import type { Account } from '../lib/auth-client';
-import { addProductPath, storePath } from '../lib/inventory';
+import { addProductPath, managerOrdersPath, storePath } from '../lib/inventory';
 
 const overview = { path: '/dashboard', label: 'Overview', icon: LayoutDashboard };
 const profile = { path: '/dashboard/profile', label: 'Profile', icon: UserRound };
 const links = {
   customer: [overview, { path: '/dashboard/orders', label: 'My orders', icon: Package }, profile,
     { path: '/shop', label: 'Shop', icon: ShoppingBag }, { path: '/cart', label: 'Cart', icon: ShoppingCart }],
-  manager: [overview, { path: storePath, label: 'My Store', icon: Store },
+  manager: [overview, { path: managerOrdersPath, label: 'Manage Orders', icon: Package }, { path: storePath, label: 'My Store', icon: Store },
     { path: addProductPath, label: 'Add product', icon: Plus }, profile],
   'manager-pending': [overview, profile],
   admin: [overview, profile],
@@ -48,7 +48,7 @@ export function DashboardSidebar({ collapsed, role, toggleCollapsed }: {
     return (
       <nav id={mobile ? undefined : desktopId} className="manager-side-links" aria-label={label}>
         {links[role].map(({ path, label, icon: Icon }) => (
-          <NavLink to={path} key={path} end={path !== storePath || !inProductEdit}
+          <NavLink to={path} key={path} end={path !== managerOrdersPath && (path !== storePath || !inProductEdit)}
             onClick={mobile ? () => drawer.current?.close() : undefined}
             aria-label={label} title={!mobile && collapsed ? label : undefined}>
             <Icon size={19} aria-hidden="true" /><span>{label}</span>

@@ -18,7 +18,7 @@ export function cancelConfirmation(
 export function ConfirmDialog({
   title, children, pending, error, invoker, fallbackFocus, onCancel, onConfirm,
   confirmLabel = 'Delete product', pendingLabel = 'Deleting…', pendingStatus = 'Deleting product…',
-  cancelLabel = 'Cancel', icon: Icon = Trash2,
+  cancelLabel = 'Cancel', confirmTone = 'danger', icon: Icon = Trash2,
 }: {
   title: string;
   children: ReactNode;
@@ -32,6 +32,7 @@ export function ConfirmDialog({
   pendingLabel?: string;
   pendingStatus?: string;
   cancelLabel?: string;
+  confirmTone?: 'danger' | 'primary';
   icon?: LucideIcon;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -51,7 +52,7 @@ export function ConfirmDialog({
   }
 
   return (
-    <dialog ref={dialog} className="manager-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}
+    <dialog ref={dialog} className="manager-dialog" data-confirm-tone={confirmTone} aria-labelledby={titleId} aria-describedby={descriptionId}
       onCancel={(event) => { event.preventDefault(); dismiss(); }}>
       <div className="manager-dialog-body">
         <span className="manager-dialog-icon"><Icon size={23} aria-hidden="true" /></span>
@@ -61,7 +62,7 @@ export function ConfirmDialog({
         {pending && <span className="sr-only" role="status">{pendingStatus}</span>}
         <div className="manager-dialog-actions">
           <button type="button" className="manager-secondary" ref={cancel} disabled={pending} onClick={dismiss}>{cancelLabel}</button>
-          <button type="button" className="manager-danger" aria-disabled={pending} onClick={() => { if (!pending) onConfirm(); }}>
+          <button type="button" className={confirmTone === 'primary' ? 'manager-primary' : 'manager-danger'} aria-disabled={pending} onClick={() => { if (!pending) onConfirm(); }}>
             {pending ? pendingLabel : confirmLabel}
           </button>
         </div>
