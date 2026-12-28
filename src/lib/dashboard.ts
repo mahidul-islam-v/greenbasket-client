@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from './auth-client';
 import { OrderError, orderRequest, type FulfillmentStatus, type Order } from './orders';
 
 export type OrderRow = Pick<Order, 'id' | 'orderNumber' | 'storeName' | 'currency' | 'totalPoisha' |
@@ -10,6 +11,30 @@ export type CustomerDashboard = {
   days: ChartDay[];
 };
 export type CustomerOrders = { orders: OrderRow[]; total: number; page: number; pageSize: number };
+
+export type SalesDay = { date: string; salesPoisha: number };
+export type ManagerDashboard = {
+  store: { id: string; name: string };
+  products: { total: number; available: number; lowStock: number; outOfStock: number };
+  orders: { total: number; pending: number; completed: number };
+  currency: 'BDT';
+  salesPoisha: number;
+  days: SalesDay[];
+  recentOrders: OrderRow[];
+  lowStockProducts: { id: string; name: string; stock: number }[];
+};
+
+export async function managerRequest<T>(path: string, managerId: string, signal: AbortSignal, options?: RequestInit): Promise<T> {
+  const headers = new Headers(options?.headers);
+  headers.set('X-GreenBasket-Manager', managerId);
+  const response = await apiFetch('/api/v1/manager' + path, signal, { ...options, headers });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) {
+    throw new OrderError(response.status, typeof result?.code === 'string' ? result.code : '',
+      typeof result?.message === 'string' ? result.message : 'We couldn’t load your store dashboard. Try again.');
+  }
+  return result as T;
+}
 
 export const customerHistoryPath = '/dashboard/orders';
 
@@ -50,22 +75,25 @@ type DashboardResource<T> =
   | { state: 'ready'; data: T }
   | { state: 'error'; error: OrderError };
 
-export function useDashboardResource<T>(path: string, customerId: string) {
+export function useDashboardResource<T>(
+  path: string, accountId: string,
+  load: <Data>(path: string, accountId: string, signal: AbortSignal) => Promise<Data> = orderRequest,
+) {
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify([path, customerId, attempt]);
+  const key = JSON.stringify([path, accountId, attempt]);
   const [loaded, setLoaded] = useState<{ key: string; resource: DashboardResource<T> }>();
   useEffect(() => {
     const controller = new AbortController();
     const finish = (resource: DashboardResource<T>) => {
       if (!controller.signal.aborted) setLoaded({ key, resource });
     };
-    void orderRequest<T>(path, customerId, controller.signal).then(
+    void load<T>(path, accountId, controller.signal).then(
       (data) => finish({ state: 'ready', data }),
       (error: unknown) => finish({ state: 'error', error: error instanceof OrderError ? error :
         new OrderError(503, '', 'We couldn’t load this page. Try again.') }),
     );
     return () => controller.abort();
-  }, [key, path, customerId]);
+  }, [key, path, accountId, load]);
   return {
     resource: loaded?.key === key ? loaded.resource : { state: 'loading' } as const,
     refresh: () => setAttempt((value) => value + 1),

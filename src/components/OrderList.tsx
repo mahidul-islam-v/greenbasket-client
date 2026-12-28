@@ -4,16 +4,18 @@ import { price } from '../lib/catalogue';
 import { formatOrderDate, fulfillmentLabels, paymentLabels, type OrderRow } from '../lib/dashboard';
 import { orderPath } from '../lib/orders';
 
-export function OrderList({ orders }: { orders: OrderRow[] }) {
+export function OrderList({ orders, orderHref = orderPath, showStore = true }: {
+  orders: OrderRow[]; orderHref?: ((id: string) => string) | null; showStore?: boolean;
+}) {
   return (
-    <ul className="dashboard-order-list">
+    <ul className="dashboard-order-list" data-layout={showStore ? undefined : 'manager'}>
       {orders.map((order) => (
         <li className="dashboard-order-row" key={order.id}>
           <div className="dashboard-order-reference">
-            <Link to={orderPath(order.id)} aria-label={'View order ' + order.orderNumber}>
+            {orderHref ? <Link to={orderHref(order.id)} aria-label={'View order ' + order.orderNumber}>
               {order.orderNumber}<ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
-            <span>{order.storeName}</span>
+            </Link> : <strong>{order.orderNumber}</strong>}
+            {showStore && <span>{order.storeName}</span>}
           </div>
           <div className="dashboard-order-date">
             <span>Placed</span>

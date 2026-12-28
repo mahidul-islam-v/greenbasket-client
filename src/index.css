@@ -1358,3 +1358,72 @@ body:has(.shop-filter-dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .dashboard-workspace :is(button, a) { transition: none; }
 }
+
+.manager-overview { container: manager-overview / inline-size; }
+.manager-overview .dashboard-hero h1 { font-size: clamp(33px, 4.5vw, 58px); }
+.manager-overview .dashboard-hero p { margin-block-start: 7px; font-weight: 620; }
+.manager-overview-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.manager-overview-actions .manager-secondary { border-color: #a7b8a5; color: #fffdf2; background: transparent; }
+.manager-overview-actions .manager-secondary:hover { background: #294b38; }
+.manager-overview-metrics { display: grid; gap: 10px; }
+.manager-overview-metrics h2 {
+  font: 800 clamp(22px, 3vw, 30px)/1.15 var(--display); letter-spacing: -.03em;
+}
+.dashboard-scope { color: var(--muted); font-size: 13px; font-weight: 650; }
+.manager-overview .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.manager-overview .dashboard-metrics dt { align-items: flex-start; }
+.manager-overview .dashboard-metrics dd { font-size: clamp(27px, 4.2cqi, 46px); overflow-wrap: anywhere; }
+.manager-overview .dashboard-metrics .dashboard-metric-detail {
+  margin-block-start: 6px; color: var(--muted); font: 500 13px/1.4 'Inter Variable', Inter, sans-serif; letter-spacing: normal;
+}
+.manager-overview .dashboard-metrics .dashboard-metric-sales { font-size: clamp(23px, 3.5cqi, 39px); line-height: 1.02; }
+.dashboard-metric-sales span { display: inline-block; font: 720 13px/1 'Inter Variable', Inter, sans-serif; letter-spacing: 0; }
+.manager-overview .dashboard-metrics > [data-metric="lowStock"] { border-color: #e9d3b6; background: #ffedda; }
+.manager-overview .dashboard-metrics > :is([data-metric="available"], [data-metric="sales"]) {
+  border-color: #d5dfbb; background: #eef4da;
+}
+.dashboard-sales-graph {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 9px; row-gap: 8px;
+  margin-block-start: 17px; align-items: stretch; color: var(--muted); font-size: 12px;
+}
+.dashboard-sales-unit { grid-column: 1 / -1; font-weight: 700; }
+.dashboard-sales-scale {
+  display: flex; flex-direction: column; justify-content: space-between; text-align: end;
+  line-height: 1; font-variant-numeric: tabular-nums;
+}
+.dashboard-sales-graph svg {
+  min-width: 0; height: clamp(144px, 26cqi, 232px); margin: 6px 0; overflow: visible; fill: none;
+}
+.dashboard-sales-graph .dashboard-chart-dates { grid-column: 2; }
+.dashboard-sales-line {
+  fill: none; stroke: #3c6537; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round;
+}
+.dashboard-sales-chart table :is(th,td):last-child { text-align: end; }
+.manager-overview-panels { display: grid; gap: 18px; align-items: start; }
+.dashboard-order-list[data-layout="manager"] .dashboard-order-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dashboard-order-list[data-layout="manager"] .dashboard-order-row :is(.dashboard-order-status, .dashboard-order-total) { grid-column: auto; }
+.dashboard-order-list[data-layout="manager"] .dashboard-order-reference { grid-column: 1 / -1; }
+.dashboard-order-list[data-layout="manager"] .dashboard-order-reference strong { display: block; }
+.dashboard-order-list[data-layout="manager"] .dashboard-order-total { text-align: start; }
+.manager-stock-alerts { list-style: none; margin: 10px 0 0; padding: 0; }
+.manager-stock-alerts li {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-bottom: 1px solid #e1e5d6; font-size: 14px;
+}
+.manager-stock-alerts li:last-child { border-bottom: 0; }
+.manager-stock-alerts a {
+  display: inline-flex; align-items: center; min-height: 44px; min-width: 0; overflow-wrap: anywhere;
+  color: var(--forest); font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
+}
+.manager-stock-alerts li span { flex: none; color: var(--muted); font-size: 13px; }
+.dashboard-stock-link { margin-block-start: 12px; }
+
+@container manager-overview (min-width: 620px) {
+  .manager-overview .dashboard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dashboard-order-list[data-layout="manager"] .dashboard-order-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .dashboard-order-list[data-layout="manager"] .dashboard-order-reference { grid-column: auto; }
+  .dashboard-order-list[data-layout="manager"] .dashboard-order-total { text-align: end; }
+}
+@container manager-overview (min-width: 960px) {
+  .manager-overview-panels { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+}

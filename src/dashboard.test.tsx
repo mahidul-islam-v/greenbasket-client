@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { OrderList } from './components/OrderList';
 import { customerHistoryPage, type OrderRow } from './lib/dashboard';
-import { OrdersChart } from './pages/Dashboard';
+import { ManagerSalesChart, OrdersChart } from './pages/Dashboard';
 
 describe('customer dashboard views', () => {
   it('renders a named image, a text total and a complete table alternative', () => {
@@ -34,5 +34,21 @@ describe('customer dashboard views', () => {
 
   it.each([['', 1], ['?page=2', 2], ['?page=0', 1], ['?page=3&page=4', 1]])('parses history page %s', (query, page) => {
     expect(customerHistoryPage(new URLSearchParams(query))).toBe(page);
+  });
+});
+
+describe('manager overview views', () => {
+  it('renders currency units, a scaled plot, and all 30 dates and values in a table', () => {
+    const days = Array.from({ length: 30 }, (_, index) => ({
+      date: '2026-06-' + String(index + 1).padStart(2, '0'), salesPoisha: index === 10 ? 12550 : 0,
+    }));
+    const html = renderToStaticMarkup(<ManagerSalesChart days={days} />);
+    expect(html).toContain('role="img"');
+    expect(html).toContain('Sales trend');
+    expect(html).toContain('BDT');
+    expect(html).toContain('125.50');
+    expect(html).toContain('View daily sales');
+    expect(html.match(/<tr>/g)).toHaveLength(31);
+    expect(html).not.toContain('NaN');
   });
 });
