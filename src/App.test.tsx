@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { App, readBasket, reconcileBasket, serializeBasket, summarizeBasket, updateBasket } from './App';
+import { App } from './App';
+import { readBasket, reconcileBasket, serializeBasket, summarizeBasket, updateBasket } from './lib/cart';
 import { moveSlide, slides } from './components/Hero';
 import { FeaturedProducts } from './components/FeaturedProducts';
 import { price, previewProducts } from './lib/catalogue';

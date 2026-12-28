@@ -13,9 +13,10 @@ export function Brand({ onClick }: { onClick?: () => void }) {
   );
 }
 
-function ProfileMenu({ user, closeNavigation }: {
+function ProfileMenu({ user, closeNavigation, onSignOut }: {
   user: { name: string; email: string; image?: string | null };
   closeNavigation: () => void;
+  onSignOut: () => void;
 }) {
   const details = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
@@ -42,6 +43,7 @@ function ProfileMenu({ user, closeNavigation }: {
       if (result.error) throw new Error('Sign out failed');
       close();
       closeNavigation();
+      onSignOut();
       toast.success('You’re logged out.');
       navigate('/', { replace: true });
     } catch {
@@ -74,7 +76,7 @@ function ProfileMenu({ user, closeNavigation }: {
   );
 }
 
-export function Navbar({ count, openBasket }: { count: number; openBasket: () => void }) {
+export function Navbar({ count, openBasket, onSignOut }: { count: number; openBasket: () => void; onSignOut: () => void }) {
   const { pathname, hash } = useLocation();
   const { data: session } = authClient.useSession();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -123,7 +125,7 @@ export function Navbar({ count, openBasket }: { count: number; openBasket: () =>
           </div>}
         </nav>
         <div className="nav-actions">
-          {session && <ProfileMenu key={`${session.user.id}:${session.user.image}`} user={session.user} closeNavigation={closeMenu} />}
+          {session && <ProfileMenu key={`${session.user.id}:${session.user.image}`} user={session.user} closeNavigation={closeMenu} onSignOut={onSignOut} />}
           <button className="basket-toggle" type="button" onClick={() => { closeMenu(); openBasket(); }} aria-label={`Basket, ${count} ${count === 1 ? 'item' : 'items'}`} aria-haspopup="dialog">
             <ShoppingBag size={19} strokeWidth={1.8} aria-hidden="true" />
             <span className="basket-count" aria-hidden="true">{count}</span>

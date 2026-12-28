@@ -1,0 +1,138 @@
+import { ArrowLeft, ArrowRight, Store } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { DeliveryForm, PaymentChoices, paymentOptions, validateDelivery,
+  type Delivery, type DeliveryErrors, type PaymentChoice } from '../components/DeliveryForm';
+import { OrderSummary } from '../components/OrderSummary';
+import type { CustomerContext } from '../components/ProtectedRoute';
+import { loginDestination } from '../lib/auth-client';
+import { CartError, checkoutPath, parseCheckoutStore, requestQuote, type CheckoutQuote } from '../lib/cart';
+import { BasketFeedback } from './Cart';
+
+type Review = { quote: CheckoutQuote; delivery: Delivery; payment: PaymentChoice };
+
+function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId: string }) {
+  const [delivery, setDelivery] = useState<Delivery>({
+    name: account.user.name, phone: account.user.phone ?? '', address: account.user.address ?? '',
+  });
+  const [payment, setPayment] = useState<PaymentChoice>('cod');
+  const [errors, setErrors] = useState<DeliveryErrors>({});
+  const [failure, setFailure] = useState<CartError>();
+  const [review, setReview] = useState<Review>();
+  const [loading, setLoading] = useState(false);
+  const inFlight = useRef<AbortController | undefined>(undefined);
+  const form = useRef<HTMLFormElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const signedCart = basket.customerId === account.user.id;
+  const cart = signedCart ? basket.cart : undefined;
+  const group = cart?.groups.find((item) => item.storeId === storeId);
+  const reviewed = review && group?.quoteId === review.quote.quoteId ? review : undefined;
+  const canReview = Boolean(group?.canCheckout && !basket.busy && !basket.error && !loading);
+
+  useEffect(() => () => inFlight.current?.abort(), []);
+  useEffect(() => { if (reviewed) reviewHeading.current?.focus(); }, [reviewed]);
+
+  function change(field: keyof Delivery, value: string) {
+    setDelivery((previous) => ({ ...previous, [field]: value }));
+    setErrors((previous) => ({ ...previous, [field]: undefined }));
+  }
+
+  async function makeReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canReview || !cart || !group?.quoteId || inFlight.current) return;
+    const validated = validateDelivery(delivery);
+    setErrors(validated.errors);
+    const first = Object.keys(validated.errors)[0];
+    if (first) {
+      const field = form.current?.elements.namedItem(first);
+      if (field instanceof HTMLElement) field.focus();
+      return;
+    }
+    setFailure(undefined);
+    setLoading(true);
+    const controller = new AbortController();
+    inFlight.current = controller;
+    try {
+      const quote = await requestQuote(account.user.id, storeId, cart.version, group.quoteId, controller.signal);
+      if (!controller.signal.aborted) setReview({ quote, delivery: validated.delivery, payment });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const message = error instanceof CartError ? error : new CartError(503, '', 'The order review couldn’t load. Try again.');
+      setFailure(message);
+      if (message.status === 409 || message.status === 404 || message.status === 401 || message.status === 403) basket.retry();
+    } finally {
+      inFlight.current = undefined;
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }
+
+  return (
+    <div className="shell basket-shell">
+      <Link className="detail-back" to="/cart"><ArrowLeft size={18} aria-hidden="true" />Back to basket</Link>
+      <header className="basket-heading">
+        <h1 ref={heading} tabIndex={-1}>Checkout</h1>
+        {group && <p><Store size={18} aria-hidden="true" />{group.storeName}</p>}
+      </header>
+      {signedCart && <BasketFeedback basket={basket} returnTo={checkoutPath(storeId)} />}
+      {failure && <div className="basket-feedback">
+        <p role="alert">{failure.message}</p>
+        {failure.status === 401 && <Link className="button basket-secondary" to={loginDestination(checkoutPath(storeId))}>Log in</Link>}
+      </div>}
+      {(!signedCart || (!cart && !basket.error)) && <p className="basket-update" role="status">Loading your store basket…</p>}
+      {cart && !group && <div className="basket-feedback">
+        <p role="alert">This store has no items in your basket.</p>
+        <Link className="button basket-secondary" to="/cart">View basket</Link>
+      </div>}
+      {group && !group.canCheckout && <div className="basket-feedback">
+        <p role="alert">Update the unavailable items in your basket to continue.</p>
+        <Link className="button basket-secondary" to="/cart">Review basket</Link>
+      </div>}
+      {group && <div className="checkout-layout">
+        {reviewed ? (
+          <section className="checkout-card checkout-review">
+            <h2 ref={reviewHeading} tabIndex={-1}>Review your order</h2>
+            <div>
+              <h3>Deliver to</h3>
+              <p>{reviewed.delivery.name}<br />{reviewed.delivery.address}</p>
+              <p>{reviewed.delivery.phone}</p>
+            </div>
+            <div>
+              <h3>Payment method</h3>
+              <p>{paymentOptions[reviewed.payment].label}</p>
+            </div>
+            <button className="button basket-secondary" type="button" onClick={() => {
+              setReview(undefined);
+              heading.current?.focus();
+            }}>Edit delivery or payment</button>
+          </section>
+        ) : (
+          <form id="checkout-form" className="checkout-form" ref={form} onSubmit={makeReview} noValidate aria-busy={loading}>
+            {review && <p className="basket-feedback" role="status">Your basket has changed. Review the updated total.</p>}
+            <DeliveryForm values={delivery} errors={errors} disabled={loading} change={change} />
+            <PaymentChoices value={payment} disabled={loading} change={setPayment} />
+          </form>
+        )}
+        <OrderSummary summary={reviewed?.quote ?? group} showLines title="Order summary">
+          {!reviewed && <button className="button dark-button" type="submit" form="checkout-form" disabled={!canReview}>
+            {loading ? 'Checking your basket…' : 'Review order'}<ArrowRight size={18} aria-hidden="true" />
+          </button>}
+        </OrderSummary>
+      </div>}
+    </div>
+  );
+}
+
+export function Checkout() {
+  const context = useOutletContext<CustomerContext>();
+  const [params] = useSearchParams();
+  const storeId = parseCheckoutStore(params);
+  if (storeId) return <StoreCheckout key={context.account.user.id + ':' + storeId} {...context} storeId={storeId} />;
+  return (
+    <div className="shell basket-shell">
+      <Link className="detail-back" to="/cart"><ArrowLeft size={18} aria-hidden="true" />Back to basket</Link>
+      <header className="basket-heading"><h1>Checkout</h1></header>
+      <p className="basket-feedback" role="alert">Choose a store from your basket to check out.</p>
+    </div>
+  );
+}

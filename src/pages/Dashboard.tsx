@@ -4,7 +4,7 @@ import type { Account } from '../lib/auth-client';
 import { managerReturnPath, storePath } from '../lib/inventory';
 
 const panels = {
-  customer: { title: 'Customer dashboard', icon: ShoppingBag, description: 'Your GreenBasket account is ready. Browse the market to start a basket.' },
+  customer: { title: 'Customer dashboard', icon: ShoppingBag, description: 'Your GreenBasket account is ready. Browse the market or pick up where you left off.' },
   manager: { title: 'Store Manager dashboard', icon: Store, description: 'Manage products, prices and stock for your assigned store.' },
   'manager-pending': { title: 'Store Manager dashboard', icon: Clock3, description: 'Your store access is pending. Store tools are available once your account is activated and assigned a store.' },
   admin: { title: 'Admin dashboard', icon: ShieldCheck, description: 'Your account has administrator access.' },
@@ -24,7 +24,10 @@ export function Dashboard() {
         <h1>{panel.title}</h1>
         <p>{panel.description}</p>
         {account.dashboard === 'manager' && <Link className="button dark-button" to={storePath}>Open My Store<ArrowRight size={18} aria-hidden="true" /></Link>}
-        {account.dashboard === 'customer' && <Link className="button dark-button" to="/shop">Shop the market<ArrowRight size={18} aria-hidden="true" /></Link>}
+        {account.dashboard === 'customer' && <div className="dashboard-customer-actions">
+          <Link className="button dark-button" to="/shop">Shop the market<ArrowRight size={18} aria-hidden="true" /></Link>
+          <Link className="button basket-secondary" to="/cart">View basket<ShoppingBag size={18} aria-hidden="true" /></Link>
+        </div>}
       </section>
       <section className="dashboard-details" id="details" aria-labelledby="details-title">
         <h2 id="details-title">Your account</h2>

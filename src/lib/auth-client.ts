@@ -7,7 +7,7 @@ export const authClient = createAuthClient({ baseURL: apiOrigin || undefined });
 export type AccountChoice = 'customer' | 'store-manager';
 
 export type Account = {
-  user: { id: string; name: string; email: string; image: string | null; role: AccountChoice | 'admin' };
+  user: { id: string; name: string; email: string; image: string | null; phone?: string; address?: string; role: AccountChoice | 'admin' };
   dashboard: 'customer' | 'manager' | 'manager-pending' | 'admin';
   storeId: string | null;
 };
@@ -21,7 +21,8 @@ export function passwordMeetsPolicy(password: string) {
 
 export function safeAccountReturn(target: string | null) {
   if (target && !/[\u0000-\u001f\u007f]/.test(target) &&
-      (/^\/dashboard\/?(?:[?#][^\\]*)?$/.test(target) || /^\/products\/[a-z\d_-]{1,128}$/i.test(target))) return target;
+      (/^\/dashboard\/?(?:[?#][^\\]*)?$/.test(target) || /^\/products\/[a-z\d_-]{1,128}$/i.test(target) ||
+        target === '/cart' || target === '/checkout' || /^\/checkout\?store=[a-z\d_-]{1,128}$/i.test(target))) return target;
   return '/dashboard';
 }
 
@@ -29,8 +30,8 @@ export function loginDestination(next: string) {
   return `/login?${new URLSearchParams({ next: safeAccountReturn(next) })}`;
 }
 
-export function apiFetch(path: string, signal?: AbortSignal) {
-  return fetch(`${apiOrigin}${path}`, { credentials: 'include', signal });
+export function apiFetch(path: string, signal?: AbortSignal, options?: RequestInit) {
+  return fetch(`${apiOrigin}${path}`, { ...options, credentials: 'include', signal });
 }
 
 type Capabilities = { email: boolean; google: boolean; recovery: boolean };

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { App, MissingPage } from './App';
 import { DashboardLayout, ManagerStoreRoute } from './components/DashboardLayout';
@@ -13,6 +14,19 @@ import { Shop } from './pages/Shop';
 import { AddProduct } from './pages/manager/AddProduct';
 import { EditProduct } from './pages/manager/EditProduct';
 import { MyStore } from './pages/manager/MyStore';
+
+const Cart = lazy(() => import('./pages/Cart').then(({ Cart }) => ({ default: Cart })));
+const Checkout = lazy(() => import('./pages/Checkout').then(({ Checkout }) => ({ default: Checkout })));
+
+function CustomerPage({ checkout = false }: { checkout?: boolean }) {
+  return (
+    <Suspense fallback={<div className="shell basket-shell"><p className="basket-update" role="status">
+      {checkout ? 'Loading checkout…' : 'Loading your basket…'}
+    </p></div>}>
+      {checkout ? <Checkout /> : <Cart />}
+    </Suspense>
+  );
+}
 
 export const router = createBrowserRouter([
   {
@@ -44,6 +58,13 @@ export const router = createBrowserRouter([
             },
           ],
         }],
+      },
+      {
+        element: <ProtectedRoute customer />,
+        children: [
+          { path: 'cart', element: <CustomerPage /> },
+          { path: 'checkout', element: <CustomerPage checkout /> },
+        ],
       },
       { path: '*', element: <MissingPage /> },
     ],
