@@ -127,8 +127,10 @@ export function hostedPaymentUrl(value: unknown) {
   if (typeof value !== 'string') return;
   try {
     const url = new URL(value);
+    const easyCheckout = url.origin === 'https://sandbox.sslcommerz.com' &&
+      /^\/EasyCheckOut\/[A-Za-z0-9]{39}$/.test(url.pathname) && value === url.origin + url.pathname;
     if (['https://sandbox.sslcommerz.com', 'https://securepay.sslcommerz.com'].includes(url.origin) &&
-        !url.username && !url.password && url.pathname.startsWith('/gwprocess/')) return url.href;
+        !url.username && !url.password && (url.pathname.startsWith('/gwprocess/') || easyCheckout)) return url.href;
   } catch {
     return;
   }

@@ -48,6 +48,21 @@ describe('order result and payment controls', () => {
     }
   });
 
+  it('accepts only canonical sandbox EasyCheckOut links with one opaque token', () => {
+    const origin = 'https://sandbox.sslcommerz.com';
+    const token = 'Ab3'.repeat(13);
+    const path = '/EasyCheckOut/' + token;
+    const parse = (value: string) => hostedPaymentUrl(value);
+    expect(parse(origin + path)).toBe(origin + path);
+    for (const invalid of [
+      'https://securepay.sslcommerz.com' + path, 'https://sandbox.sslcommerz.com.example.test' + path,
+      'https://user@sandbox.sslcommerz.com' + path, 'http://sandbox.sslcommerz.com' + path,
+      origin + ':8443' + path, origin + path + '/extra', origin + path + '?next=elsewhere',
+      origin + path + '#fragment', origin + '/other/..' + path, origin + path.slice(0, -1),
+      origin + path + 'X', origin + '/EasyCheckOut/%2F' + token,
+    ]) expect(parse(invalid)).toBeUndefined();
+  });
+
   it('permits only a hosted SSLCommerz payment URL from the API', () => {
     expect(hostedPaymentUrl('https://securepay.sslcommerz.com/gwprocess/v4/gw.php')).toBeTruthy();
     for (const address of ['//securepay.sslcommerz.com', 'https://securepay.sslcommerz.com.evil.test/gwprocess/',
