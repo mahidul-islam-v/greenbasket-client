@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Store } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import { DeliveryForm, PaymentChoices, paymentOptions, validateDelivery,
+import { DeliveryForm, PaymentChoices, paymentOption, validateDelivery,
   type Delivery, type DeliveryErrors, type PaymentChoice } from '../components/DeliveryForm';
 import { LoadingState } from '../components/LoadingState';
 import { OrderSummary } from '../components/OrderSummary';
@@ -9,7 +9,7 @@ import type { CustomerContext } from '../components/ProtectedRoute';
 import { loginDestination } from '../lib/auth-client';
 import { CartError, checkoutPath, parseCheckoutStore, requestQuote, type CheckoutQuote } from '../lib/cart';
 import { checkCheckoutSubmission, clearPendingOrder, OrderError, orderPath, pendingOrderKey, savePendingOrder, startPayment,
-  submitOrder, type Order, type OrderInput } from '../lib/orders';
+  submitOrder, useDemoMode, type Order, type OrderInput } from '../lib/orders';
 import { BasketFeedback } from './Cart';
 
 type Review = { quote: CheckoutQuote; delivery: Delivery; payment: PaymentChoice };
@@ -19,6 +19,7 @@ const onlineUnavailable = () => new CartError(409, 'ONLINE_PAYMENT_UNAVAILABLE',
 function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId: string }) {
   const navigate = useNavigate();
   const customerId = account.user.id;
+  const demo = useDemoMode();
   const [delivery, setDelivery] = useState<Delivery>({
     name: account.user.name, phone: account.user.phone ?? '', address: account.user.address ?? '',
   });
@@ -80,7 +81,7 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
       return;
     }
     if (payment === 'sslcommerz' && account.user.email.length > 50) {
-      setFailure(new CartError(422, '', 'SSLCommerz requires an account email with 50 characters or fewer. You can choose cash on delivery.'));
+      setFailure(new CartError(422, '', 'Online checkout requires an account email with 50 characters or fewer. You can choose cash on delivery.'));
       return;
     }
     setFailure(undefined);
@@ -159,7 +160,7 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
       if (signal.aborted) return;
       const savedKey = key ?? pending;
       if (savedKey) savePendingOrder(customerId, storeId, savedKey, order.id);
-      if (order.paymentMethod === 'sslcommerz' && order.paymentStatus === 'unpaid') {
+      if (order.paymentMethod === 'sslcommerz' && order.paymentStatus === 'unpaid' && order.simulatedPayment !== true) {
         const { url } = await startPayment(customerId, order, signal);
         if (signal.aborted) return;
         if (url) {
@@ -206,6 +207,7 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
       <header className="basket-heading">
         <h1 ref={heading} tabIndex={-1}>Checkout</h1>
         {group && <p><Store size={18} aria-hidden="true" />{group.storeName}</p>}
+        {demo && <p>Assignment demo. Use sample delivery details. No delivery will be dispatched.</p>}
       </header>
       {signedCart && <BasketFeedback basket={basket} returnTo={checkoutPath(storeId)} />}
       {failure && <div className="basket-feedback">
@@ -237,7 +239,7 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
             </div>
             <div>
               <h3>Payment method</h3>
-              <p>{paymentOptions[reviewed.payment].label}</p>
+              <p>{paymentOption(reviewed.payment, demo).label}</p>
             </div>
             <button className="button basket-secondary" type="button" disabled={placing} onClick={() => {
               setReview(undefined);
@@ -248,8 +250,8 @@ function StoreCheckout({ account, basket, storeId }: CustomerContext & { storeId
         ) : (
           <form id="checkout-form" className="checkout-form" ref={form} onSubmit={makeReview} noValidate aria-busy={loading}>
             {review && <p className="basket-feedback" role="status">Your basket has changed. Review the updated total.</p>}
-            <DeliveryForm values={delivery} errors={errors} disabled={loading} change={change} payment={payment} />
-            <PaymentChoices value={payment} disabled={loading} onlinePaymentAvailable={onlinePaymentAvailable} change={(choice) => {
+            <DeliveryForm values={delivery} errors={errors} disabled={loading} change={change} payment={payment} demo={demo} />
+            <PaymentChoices value={payment} disabled={loading} onlinePaymentAvailable={onlinePaymentAvailable} demo={demo} change={(choice) => {
               setPayment(choice);
               setErrors({});
               setFailure(undefined);

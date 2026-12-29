@@ -10,10 +10,16 @@ import {
   transactionPath, useDashboardResource, type AdminHoldReleaseAudit, type AdminPage, type AdminTransaction, type TransactionStatus,
 } from '../../lib/dashboard';
 
-import { OrderError } from '../../lib/orders';
+import { OrderError, useDemoMode } from '../../lib/orders';
 
 const money = new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const methodLabel = { cod: 'Cash on delivery', sslcommerz: 'SSLCommerz' };
+const demoNotice = 'Assignment demo. New online transactions are simulated. No funds are collected by the simulator.';
+type LedgerTransaction = AdminTransaction & { simulatedPayment?: true };
+
+function transactionMethod(transaction: LedgerTransaction) {
+  return transaction.simulatedPayment === true ? 'Simulated payment' : methodLabel[transaction.method];
+}
 
 function amountLabel(amount: number | null) {
   return amount === null ? 'Unavailable' : 'BDT ' + money.format(amount / 100);
@@ -27,7 +33,7 @@ function TransactionTime({ time }: { time: string | null }) {
   return time ? <time dateTime={time}>{formatOrderDate(time, 'time')}</time> : 'Unavailable';
 }
 
-export function TransactionsTable({ transactions, query }: { transactions: AdminTransaction[]; query: string }) {
+export function TransactionsTable({ transactions, query }: { transactions: LedgerTransaction[]; query: string }) {
   return <table className="manager-orders-table admin-table admin-ledger" role="table">
     <caption className="sr-only">Marketplace transactions</caption>
     <thead role="rowgroup"><tr role="row">
@@ -47,7 +53,9 @@ export function TransactionsTable({ transactions, query }: { transactions: Admin
         <span>{transaction.customerName ?? 'Customer unavailable'}</span>
         <span className="admin-cell-note">{transaction.storeName ?? 'Store unavailable'}</span>
       </td>
-      <td role="cell"><span className="manager-order-cell-label" aria-hidden="true">Method</span>{methodLabel[transaction.method]}</td>
+      <td role="cell"><span className="manager-order-cell-label" aria-hidden="true">Method</span>
+        {transactionMethod(transaction)}
+      </td>
       <td role="cell"><span className="manager-order-cell-label" aria-hidden="true">Amount</span>
         <strong className="admin-money">{amountLabel(transaction.amountPoisha)}</strong>
       </td>
@@ -61,11 +69,13 @@ export function TransactionsTable({ transactions, query }: { transactions: Admin
   </table>;
 }
 
-function TransactionList({ accountId, status, page }: { accountId: string; status: TransactionStatus | ''; page: number }) {
+function TransactionList({ accountId, status, page, demo }: {
+  accountId: string; status: TransactionStatus | ''; page: number; demo: boolean;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [, setParams] = useSearchParams();
   const query = adminQuery({ status, page });
-  const { resource, refresh } = useDashboardResource<AdminPage<AdminTransaction>>('/transactions' + query, accountId, adminRequest);
+  const { resource, refresh } = useDashboardResource<AdminPage<LedgerTransaction>>('/transactions' + query, accountId, adminRequest);
   const data = resource.state === 'ready' ? resource.data : undefined;
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const path = (next: number) => adminTransactionsPath + adminQuery({ status, page: next });
@@ -75,6 +85,7 @@ function TransactionList({ accountId, status, page }: { accountId: string; statu
     <header className="dashboard-hero"><div>
       <h1 id="admin-transactions-heading" ref={heading} tabIndex={-1}>Transactions</h1>
       <p>Track cash and online payments across the marketplace.</p>
+      {demo && <p>{demoNotice}</p>}
     </div></header>
     <div className="dashboard-panel admin-filters admin-transaction-filters">
       <label className="admin-field">Payment status
@@ -103,16 +114,17 @@ function TransactionList({ accountId, status, page }: { accountId: string; statu
   </section>;
 }
 
-export function TransactionSummary({ transaction }: { transaction: AdminTransaction }) {
-  const { reference, orderNumber, customerName, storeName, status, amountPoisha, method, occurredAt } = transaction;
+export function TransactionSummary({ transaction }: { transaction: LedgerTransaction }) {
+  const { reference, orderNumber, customerName, storeName, status, amountPoisha, occurredAt } = transaction;
   return <section className="dashboard-panel admin-transaction-summary" aria-labelledby="transaction-summary-heading">
     <div className="dashboard-panel-heading">
-      <div><h2 id="transaction-summary-heading">Payment summary</h2><p className="dashboard-muted">{methodLabel[method]}</p></div>
+      <div><h2 id="transaction-summary-heading">Payment summary</h2><p className="dashboard-muted">{transactionMethod(transaction)}</p></div>
       <TransactionStatusBadge status={status} />
     </div>
     <dl className="admin-transaction-amount">
       <div><dt>Amount</dt><dd className="admin-money"><Banknote size={25} aria-hidden="true" /><span>{amountLabel(amountPoisha)}</span></dd></div>
-      <div><dt>{status === 'paid' ? 'Received at' : 'Last updated'} · Dhaka time</dt><dd><TransactionTime time={occurredAt} /></dd></div>
+      <div><dt>{status === 'paid' && transaction.simulatedPayment !== true ? 'Received at' : 'Last updated'} · Dhaka time</dt>
+        <dd><TransactionTime time={occurredAt} /></dd></div>
     </dl>
     <dl className="admin-transaction-fields">
       <div><dt>Transaction reference</dt><dd>{reference}</dd></div>
@@ -204,9 +216,9 @@ export function TransactionHoldRelease({ transaction, accountId, refresh }: {
   </section>;
 }
 
-function TransactionDetail({ accountId, id, query }: { accountId: string; id: string; query: string }) {
+function TransactionDetail({ accountId, id, query, demo }: { accountId: string; id: string; query: string; demo: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const { resource, refresh } = useDashboardResource<{ transaction: AdminTransaction }>(
+  const { resource, refresh } = useDashboardResource<{ transaction: LedgerTransaction }>(
     '/transactions/' + encodeURIComponent(id), accountId, adminRequest,
   );
   const back = adminTransactionsPath + query;
@@ -215,6 +227,7 @@ function TransactionDetail({ accountId, id, query }: { accountId: string; id: st
     <Link className="manager-order-back" to={back}><ArrowLeft size={19} aria-hidden="true" />Back to transactions</Link>
     <header className="dashboard-hero"><div>
       <h1 id="admin-transaction-heading" ref={heading} tabIndex={-1}>Transaction details</h1>
+      {demo && <p>{demoNotice}</p>}
     </div></header>
     {resource.state === 'loading' && <LoadingState label="Loading the transaction…" layout="detail" />}
     {resource.state === 'error' && <AdminFeedback error={resource.error} retry={refresh} back={back} />}
@@ -229,9 +242,11 @@ export function Transactions() {
   const { user } = useOutletContext<Account>();
   const { id } = useParams();
   const [params] = useSearchParams();
+  const demo = useDemoMode();
   const filter = params.get('status') ?? '';
   const status = Object.hasOwn(transactionLabels, filter) ? filter as TransactionStatus : '';
   const page = customerHistoryPage(params);
-  return id ? <TransactionDetail key={user.id + ':' + id} accountId={user.id} id={id} query={adminQuery({ status, page })} /> :
-    <TransactionList key={user.id} accountId={user.id} status={status} page={page} />;
+  return id ? <TransactionDetail key={user.id + ':' + id} accountId={user.id} id={id}
+    query={adminQuery({ status, page })} demo={demo} /> :
+    <TransactionList key={user.id} accountId={user.id} status={status} page={page} demo={demo} />;
 }

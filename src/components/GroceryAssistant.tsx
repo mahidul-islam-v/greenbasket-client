@@ -1,7 +1,8 @@
 import { ArrowUp, Leaf, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AssistantError, askAssistant, assistantMessageLimit, assistantRequest, type AssistantResponse } from '../lib/assistant';
+import { AssistantError, askAssistant, assistantMessageLimit, assistantReplyLabel, assistantRequest,
+  type AssistantResponse } from '../lib/assistant';
 import { AssistantProducts } from './AssistantProducts';
 
 const prompts = [
@@ -126,7 +127,7 @@ export default function GroceryAssistant({ open, search, onClose }: { open: bool
           <span className="assistant-mark"><Leaf size={21} aria-hidden="true" /></span>
           <div className="assistant-heading">
             <h2 id="assistant-title">Ask GreenBasket</h2>
-            {lastResult?.mode === 'assistant' && <p className="assistant-provider">Powered by Gemini</p>}
+            {lastResult?.mode === 'assistant' && <p className="assistant-provider">{assistantReplyLabel(lastResult.reply)}</p>}
           </div>
           <button type="button" className="cart-close" aria-label="Close assistant" onClick={onClose}><X size={21} aria-hidden="true" /></button>
         </header>

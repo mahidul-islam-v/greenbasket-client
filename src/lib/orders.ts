@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { apiFetch } from './auth-client';
 import { CartError, requestQuote, type CartLine, type CheckoutQuote } from './cart';
 
@@ -16,6 +17,7 @@ export type Order = Pick<CheckoutQuote, 'storeId' | 'storeName' | 'currency' | '
   paymentStatus: 'unpaid' | 'paid' | 'failed' | 'cancelled' | 'review';
   fulfillmentStatus: FulfillmentStatus;
   canCancel?: boolean;
+  simulatedPayment?: true;
   paymentHoldReleased?: true;
   statusHistory?: StatusEvent[];
   lines: Pick<CartLine, 'productId' | 'name' | 'imageUrl' | 'quantity' | 'unit' | 'lineTotalPoisha'>[];
@@ -24,11 +26,34 @@ export type Order = Pick<CheckoutQuote, 'storeId' | 'storeName' | 'currency' | '
 export type Payment = {
   id: string; orderId: string; status: 'pending' | 'paid' | 'failed' | 'cancelled' | 'expired' | 'review';
   canContinue: boolean; canRetry: boolean; needsReview: boolean;
+  simulatedPayment?: true;
 };
+export type DemoOutcome = 'success' | 'failure' | 'cancel';
 
 const idPattern = /^[a-f\d]{24}$/;
 const keyPattern = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const safeError = 'We couldn’t check your order right now. Try again.';
+
+export async function readDemoMode(signal: AbortSignal) {
+  try {
+    const response = await apiFetch('/api/v1/demo', signal, { cache: 'no-store' });
+    return response.ok && (await response.json())?.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+export function useDemoMode() {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void readDemoMode(controller.signal).then((value) => {
+      if (!controller.signal.aborted) setEnabled(value);
+    });
+    return () => controller.abort();
+  }, []);
+  return enabled;
+}
 
 export function validOrderRouteId(id: string) {
   return idPattern.test(id) || keyPattern.test(id);
@@ -110,10 +135,21 @@ export function hostedPaymentUrl(value: unknown) {
 }
 
 export async function startPayment(customerId: string, order: Order, signal: AbortSignal) {
+  if (order.simulatedPayment === true) throw new OrderError(409, '', 'Use the payment simulator for this order.');
   const { payment, gatewayUrl } = await orderRequest<{ payment: Payment; gatewayUrl?: unknown }>(
     '/payments/sslcommerz/initiate', customerId, signal, { orderId: order.id });
   if (payment?.id !== order.paymentId || payment.orderId !== order.id) throw new OrderError(503, '', safeError);
-  return { payment, url: hostedPaymentUrl(gatewayUrl) };
+  return { payment, url: payment.simulatedPayment === true ? undefined : hostedPaymentUrl(gatewayUrl) };
+}
+
+export async function simulatePayment(customerId: string, order: Order, outcome: DemoOutcome, signal: AbortSignal) {
+  if (order.simulatedPayment !== true) throw new OrderError(409, '', 'This order is ineligible for simulated payment.');
+  const { payment } = await orderRequest<{ payment: Payment }>(
+    '/payments/demo', customerId, signal, { orderId: order.id, outcome });
+  if (payment?.id !== order.paymentId || payment?.orderId !== order.id || payment.simulatedPayment !== true) {
+    throw new OrderError(503, '', safeError);
+  }
+  return payment;
 }
 
 function journalKey(customerId: string, storeId: string) {

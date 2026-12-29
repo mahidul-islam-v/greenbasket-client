@@ -71,6 +71,13 @@ describe('administrator controls', () => {
       'Expired', '285.50', 'Dhaka time']) expect(detail).toContain(label);
     const table = renderToStaticMarkup(<MemoryRouter><TransactionsTable transactions={[transaction]} query="?status=expired&page=2" /></MemoryRouter>);
     expect(table).toContain('/dashboard/transactions/' + transaction.id + '?status=expired');
+    const demo = { ...transaction, simulatedPayment: true, status: 'paid' } as const;
+    const demoDetails = renderToStaticMarkup(<TransactionSummary transaction={demo} />);
+    expect(demoDetails).toContain('Simulated payment');
+    expect(demoDetails).toContain('Last updated');
+    expect(demoDetails).not.toContain('SSLCommerz');
+    const demoTable = renderToStaticMarkup(<MemoryRouter><TransactionsTable transactions={[demo]} query="" /></MemoryRouter>);
+    expect(demoTable).toContain('Simulated payment');
   });
 
   it('requires a provider case and acknowledgment and retains the audit on a released dispute', () => {

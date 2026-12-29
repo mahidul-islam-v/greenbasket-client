@@ -3,6 +3,11 @@ import { isProduct, type Product } from './catalogue';
 import { readShopQuery } from './shop';
 
 export const assistantMessageLimit = 600;
+
+export function assistantReplyLabel(reply: string) {
+  return reply.startsWith('Demo: ') ? 'Catalogue demo' : 'Powered by Gemini';
+}
+
 const historyLimit = 5;
 let browserVisitor: string | undefined;
 export type AssistantTurn = { role: 'user' | 'assistant'; text: string };

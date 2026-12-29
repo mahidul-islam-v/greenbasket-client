@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AssistantProducts } from './components/AssistantProducts';
-import { askAssistant, assistantRequest } from './lib/assistant';
+import { askAssistant, assistantReplyLabel, assistantRequest } from './lib/assistant';
 import type { apiFetch } from './lib/auth-client';
 
 const product = {
@@ -11,6 +11,16 @@ const product = {
 };
 
 describe('grocery assistant', () => {
+  it('distinguishes a backend demo response from a Gemini response', async () => {
+    const request = vi.fn<typeof apiFetch>().mockResolvedValue(Response.json({
+      mode: 'assistant', catalogue: 'available', reply: 'Demo: Try a lentil bowl.', products: [product],
+    }));
+    const result = await askAssistant(assistantRequest('Lentils', []), new AbortController().signal, request);
+    expect(result).toMatchObject({ reply: 'Demo: Try a lentil bowl.', products: [product] });
+    expect(assistantReplyLabel('Demo: Try a lentil bowl.')).toBe('Catalogue demo');
+    expect(assistantReplyLabel('Try a lentil bowl.')).toBe('Powered by Gemini');
+  });
+
   it('sends only grocery messages and shop filters, with at most five previous turns', async () => {
     const request = vi.fn<typeof apiFetch>().mockResolvedValue(Response.json({
       mode: 'assistant', catalogue: 'available', reply: 'Try 250 g split between two meals.', products: [product],

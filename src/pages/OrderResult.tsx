@@ -9,8 +9,8 @@ import type { CustomerContext } from '../components/ProtectedRoute';
 import { loginDestination } from '../lib/auth-client';
 import { checkoutPath } from '../lib/cart';
 import { customerHistoryPath, paymentLabels } from '../lib/dashboard';
-import { cancelOrder, clearFinishedOrder, OrderError, orderPath, readOrder, readPayment, startPayment,
-  supersedesReleasedCheckout, type FulfillmentStatus, type Order, type Payment } from '../lib/orders';
+import { cancelOrder, clearFinishedOrder, OrderError, orderPath, readOrder, readPayment, simulatePayment, startPayment,
+  supersedesReleasedCheckout, type DemoOutcome, type FulfillmentStatus, type Order, type Payment } from '../lib/orders';
 
 const deliveryUpdates: Partial<Record<FulfillmentStatus, { title: string; message: string }>> = {
   confirmed: { title: 'Order accepted', message: 'The store accepted your order.' },
@@ -19,6 +19,16 @@ const deliveryUpdates: Partial<Record<FulfillmentStatus, { title: string; messag
   'out-for-delivery': { title: 'Order out for delivery', message: 'Your groceries are on their way.' },
   delivered: { title: 'Order delivered', message: 'Your groceries have been delivered.' },
 };
+
+const demoControls: { outcome: DemoOutcome; label: string }[] = [
+  { outcome: 'success', label: 'Simulate success' },
+  { outcome: 'failure', label: 'Simulate failure' },
+  { outcome: 'cancel', label: 'Simulate cancellation' },
+];
+
+function isSimulated(order: Order, payment?: Payment) {
+  return order.simulatedPayment === true || payment?.simulatedPayment === true;
+}
 
 export function orderResultContent(order: Order, payment?: Payment) {
   if (supersedesReleasedCheckout(order, order.storeId)) return {
@@ -31,6 +41,28 @@ export function orderResultContent(order: Order, payment?: Payment) {
   const status = payment?.status ?? order.paymentStatus;
   const fulfillment = order.fulfillmentStatus === 'sent' ? 'out-for-delivery' : order.fulfillmentStatus;
   const delivery = deliveryUpdates[fulfillment];
+  if (isSimulated(order, payment)) {
+    switch (status) {
+      case 'paid':
+        return { kind: 'success', title: delivery?.title ?? 'Demo payment succeeded',
+          message: 'The simulator confirmed this test order. No money was charged or delivery dispatched.' };
+      case 'failed':
+        return { kind: 'failed', title: 'Demo payment failed',
+          message: 'The simulator declined this payment and released the stock hold. You can try a new checkout.' };
+      case 'cancelled':
+        return { kind: 'cancelled', title: 'Demo payment cancelled',
+          message: 'The stock hold was released. You can start a new checkout from your basket.' };
+      case 'expired':
+        return { kind: 'cancelled', title: 'Demo payment expired',
+          message: 'The stock hold expired. Review your basket to try again.' };
+      case 'review':
+        return { kind: 'review', title: 'Demo payment under review', message: 'Check the current payment status.' };
+      default:
+        return { kind: 'pending', title: 'Demo payment pending', message: payment?.canContinue
+          ? 'Choose an outcome below. No money will be charged.'
+          : 'Check your payment status to see whether the simulator is available.' };
+    }
+  }
   if (delivery && status === 'review') {
     return { kind: 'review', title: delivery.title, message: delivery.message + ' Payment is under review.' };
   }
@@ -72,15 +104,18 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string>();
   const [cancelNotice, setCancelNotice] = useState<string>();
+  const [demoError, setDemoError] = useState<string>();
   const action = useRef<AbortController | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const initialFocus = useRef(false);
+  const focusDemoResult = useRef(false);
   const basketRefreshed = useRef(false);
   const releasedHold = order && supersedesReleasedCheckout(order, order.storeId);
   const settled = order && (releasedHold || order.paymentMethod === 'cod' ||
     ['paid', 'failed', 'cancelled', 'expired'].includes(payment?.status ?? order.paymentStatus));
   const successful = order && (order.paymentMethod === 'cod' ? order.fulfillmentStatus !== 'cancelled'
     : (payment?.status ?? order.paymentStatus) === 'paid');
+  const simulated = Boolean(order && isSimulated(order, payment));
 
   useEffect(() => () => action.current?.abort(), []);
   useEffect(() => {
@@ -92,12 +127,18 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
     if (cancelNotice) heading.current?.focus();
   }, [cancelNotice]);
   useEffect(() => {
+    if (focusDemoResult.current && !checking && (settled || demoError)) {
+      focusDemoResult.current = false;
+      heading.current?.focus();
+    }
+  }, [checking, demoError, settled]);
+  useEffect(() => {
     if (order && settled) clearFinishedOrder(customerId, order.storeId, order.id, id);
-    if ((successful || releasedHold) && !basketRefreshed.current) {
+    if ((successful || releasedHold || (simulated && settled)) && !basketRefreshed.current) {
       basketRefreshed.current = true;
       basket.retry();
     }
-  }, [basket, customerId, id, order, releasedHold, settled, successful]);
+  }, [basket, customerId, id, order, releasedHold, settled, simulated, successful]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -155,7 +196,7 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
   }
 
   async function continuePayment() {
-    if (!order || releasedHold || !payment?.canContinue || action.current) return;
+    if (!order || simulated || releasedHold || !payment?.canContinue || action.current) return;
     const controller = new AbortController();
     action.current = controller;
     setStarting(true);
@@ -177,6 +218,29 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
       if (!leaving) {
         action.current = undefined;
         if (!controller.signal.aborted) setStarting(false);
+      }
+    }
+  }
+
+  async function chooseDemoOutcome(outcome: DemoOutcome) {
+    if (order?.simulatedPayment !== true || payment?.simulatedPayment !== true ||
+        !payment.canContinue || checking || action.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    action.current = controller;
+    setStarting(true);
+    setDemoError(undefined);
+    focusDemoResult.current = true;
+    try {
+      await simulatePayment(customerId, order, outcome, signal);
+    } catch (failure) {
+      if (!signal.aborted) setDemoError(failure instanceof OrderError ? failure.message :
+        'The simulator couldn’t confirm the result. Check your payment status.');
+    } finally {
+      action.current = undefined;
+      if (!signal.aborted) {
+        setStarting(false);
+        checkAgain();
       }
     }
   }
@@ -241,13 +305,14 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
         <p role="status">{message}</p>
       </header>
       {error && <p className="basket-feedback" role="alert">{errorMessage}</p>}
+      {demoError && <p className="basket-feedback" role="alert">{demoError}</p>}
       {cancelNotice && order.fulfillmentStatus !== 'cancelled' && <p className="basket-feedback" role="alert">{cancelNotice}</p>}
       <div className="checkout-layout">
         <section className="checkout-card checkout-review order-result-details" aria-labelledby="order-result-reference">
           <div>
             <h2 id="order-result-reference">Order {order.orderNumber}</h2>
             <p><Store size={17} aria-hidden="true" />{order.storeName}</p>
-            <p>{order.paymentMethod === 'cod' ? 'Cash on delivery' : 'Online payment'} · {order.paymentMethod === 'cod' &&
+            <p>{order.paymentMethod === 'cod' ? 'Cash on delivery' : simulated ? 'Simulated payment' : 'Online payment'} · {order.paymentMethod === 'cod' &&
               order.fulfillmentStatus === 'cancelled' ? 'No payment collected' : paymentLabels[order.paymentStatus]}</p>
           </div>
           <div>
@@ -262,10 +327,20 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
           </div>
           <div className="order-result-actions">
             {status === 401 && <Link className="button dark-button" to={loginDestination(orderPath(order.id))}>Log in</Link>}
-            {!releasedHold && payment?.canContinue && <button type="button" className="button dark-button"
+            {!simulated && !releasedHold && payment?.canContinue && <button type="button" className="button dark-button"
               disabled={starting || checking} onClick={() => void continuePayment()}>
               {starting ? 'Opening SSLCommerz…' : 'Continue to payment'}
             </button>}
+            {order.simulatedPayment === true && payment?.simulatedPayment === true && payment.canContinue && !releasedHold &&
+              <fieldset className="order-demo-controls" disabled={starting || checking} aria-busy={starting}>
+                <legend>Payment simulator</legend>
+                <div className="order-result-actions">
+                  {demoControls.map(({ outcome, label }) => <button key={outcome} type="button"
+                    className={'button ' + (outcome === 'success' ? 'dark-button' : 'basket-secondary')}
+                    onClick={() => void chooseDemoOutcome(outcome)}>{label}</button>)}
+                </div>
+                {starting && <p role="status">Saving demo result…</p>}
+              </fieldset>}
             {order.canCancel && <button className="manager-danger" type="button"
               onClick={(event) => {
                 setCancelError(undefined);
@@ -277,7 +352,10 @@ function OrderResultPage({ id, account, basket }: CustomerContext & { id: string
               {releasedHold ? 'Review basket and start a new checkout' : 'Review basket and retry'}
             </Link>}
             {(error || kind === 'pending' || kind === 'review') && status !== 401 &&
-              <button type="button" className="button basket-secondary" disabled={starting || checking} onClick={checkAgain}>
+              <button type="button" className="button basket-secondary" disabled={starting || checking} onClick={() => {
+                setDemoError(undefined);
+                checkAgain();
+              }}>
                 {checking ? 'Checking payment…' : 'Check payment status'}
               </button>}
             <Link className={'button ' + (kind === 'success' ? 'dark-button' : 'basket-secondary')} to="/shop">

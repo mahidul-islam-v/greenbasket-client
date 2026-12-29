@@ -4,7 +4,8 @@ import { DeliveryForm, PaymentChoices, validateDelivery } from './components/Del
 import { OrderSummary } from './components/OrderSummary';
 import type { CheckoutQuote } from './lib/cart';
 import { checkCheckoutSubmission, clearFinishedOrder, hostedPaymentUrl, pendingOrderKey, savePendingOrder,
-  submitOrder, supersedesReleasedCheckout, type Order, type OrderInput, type Payment } from './lib/orders';
+  readDemoMode, simulatePayment, startPayment, submitOrder, supersedesReleasedCheckout,
+  type Order, type OrderInput, type Payment } from './lib/orders';
 import { orderResultContent } from './pages/OrderResult';
 
 const delivery = { name: 'Alice Market', phone: '01712345678', address: '7 Orchard Lane',
@@ -52,6 +53,63 @@ describe('order result and payment controls', () => {
     for (const address of ['//securepay.sslcommerz.com', 'https://securepay.sslcommerz.com.evil.test/gwprocess/',
       'https://user@securepay.sslcommerz.com/gwprocess/', 'http://securepay.sslcommerz.com/gwprocess/']) {
       expect(hostedPaymentUrl(address)).toBeUndefined();
+    }
+  });
+});
+
+describe('assignment payment simulation', () => {
+  const demoOrder = { ...order, paymentId: 'a'.repeat(24), simulatedPayment: true } as const;
+  const signal = new AbortController().signal;
+
+  it('uses explicit demo labels for checkout and all payment outcomes', () => {
+    const html = renderToStaticMarkup(<PaymentChoices value="sslcommerz" disabled={false}
+      onlinePaymentAvailable demo change={vi.fn()} />);
+    expect(html).toContain('Simulated payment');
+    expect(html).toContain('No money will be charged');
+    expect(html).not.toContain('SSLCommerz');
+    expect(orderResultContent(demoOrder).title).toBe('Demo payment pending');
+    for (const [status, title] of [
+      ['paid', 'Demo payment succeeded'], ['failed', 'Demo payment failed'], ['cancelled', 'Demo payment cancelled'],
+      ['expired', 'Demo payment expired'],
+    ] as const) {
+      expect(orderResultContent(demoOrder, { id: demoOrder.paymentId, orderId: demoOrder.id, status,
+        canContinue: false, canRetry: true, needsReview: false, simulatedPayment: true }).title).toBe(title);
+    }
+  });
+
+  it('accepts demo mode only when the backend explicitly enables it', async () => {
+    const request = vi.fn().mockResolvedValueOnce(Response.json({ enabled: true }))
+      .mockResolvedValueOnce(Response.json({ enabled: 'true' }))
+      .mockResolvedValueOnce(Response.json({ enabled: true }, { status: 503 }))
+      .mockRejectedValueOnce(new Error('Offline'));
+    vi.stubGlobal('fetch', request);
+    try {
+      for (const enabled of [true, false, false, false]) await expect(readDemoMode(signal)).resolves.toBe(enabled);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('sends only the authenticated demo request and checks the returned payment identity', async () => {
+    const payment: Payment = { id: demoOrder.paymentId, orderId: demoOrder.id, status: 'failed',
+      canContinue: false, canRetry: true, needsReview: false, simulatedPayment: true };
+    const request = vi.fn().mockResolvedValueOnce(Response.json({ payment }))
+      .mockResolvedValueOnce(Response.json({ payment: { ...payment, orderId: 'other-order' } }));
+    vi.stubGlobal('fetch', request);
+    try {
+      await expect(startPayment('alice', demoOrder, signal)).rejects.toMatchObject({ status: 409 });
+      await expect(simulatePayment('alice', order, 'success', signal)).rejects.toMatchObject({ status: 409 });
+      expect(request).not.toHaveBeenCalled();
+      await expect(simulatePayment('alice', demoOrder, 'failure', signal)).resolves.toEqual(payment);
+      const [path, args] = request.mock.calls[0];
+      expect(path).toBe('/api/v1/payments/demo');
+      expect(args.method).toBe('POST');
+      expect(args.credentials).toBe('include');
+      expect(new Headers(args.headers).get('X-GreenBasket-Customer')).toBe('alice');
+      expect(JSON.parse(args.body)).toEqual({ orderId: demoOrder.id, outcome: 'failure' });
+      await expect(simulatePayment('alice', demoOrder, 'failure', signal)).rejects.toMatchObject({ status: 503 });
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

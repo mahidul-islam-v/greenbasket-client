@@ -2,9 +2,22 @@
 
 GreenBasket is a grocery marketplace and delivery app. Shoppers can find local products, place orders and track deliveries. Store managers run their assigned stores, and administrators oversee manager accounts and payment transactions.
 
-- **Live site** · Pending deployment
-- **Client GitHub repository** · URL pending confirmation
-- **Server GitHub repository** · URL pending confirmation
+- [Live shop](https://greenbasket-client-sigma.vercel.app/shop) | [Dashboard](https://greenbasket-client-sigma.vercel.app/dashboard)
+- [API readiness](https://greenbasket-client-sigma.vercel.app/api/v1/ready) | [Render service](https://greenbasket-server-uhng.onrender.com)
+- [Client repository](https://github.com/mahidul-islam-v/greenbasket-client) | [Server repository](https://github.com/mahidul-islam-v/greenbasket-server)
+
+## Assignment demonstration
+
+Use sample delivery details only. Orders and inventory changes persist in MongoDB. No money moves and no delivery is dispatched. The free server may take time to wake up.
+
+1. Register a customer, search for a product and add it to the basket. Check the store total, discount and delivery charge.
+2. Choose cash on delivery or try the payment simulator. Use a fresh order for each outcome. Success keeps the purchased quantity deducted. Failure and cancellation release the reservation.
+3. Sign in as the assigned manager to update stock and process demo orders. Check transactions and manager assignments as an administrator.
+4. Ask the grocery assistant for a budget shopping list. Demo replies use catalogue rules without calling Gemini.
+
+Set **GREENBASKET_DEMO=true** on the server only for a dedicated assignment database. Verify that GET /api/v1/demo reports enabled. Vercel forwards /api/* to Render before applying the single-page app fallback. Keep the public client and authentication origin identical.
+
+For normal operation use a separate database and unset the demo flag. Configure and verify providers separately. This demonstration does not validate SSLCommerz, Gemini, Google OAuth, password recovery or Cloudinary. Never use simulated transactions as proof of payment.
 
 ## Features
 
@@ -74,4 +87,4 @@ The build writes static assets to `dist/`. `VITE_API_URL` is a public build-time
 - Online payment depends on server configuration, an eligible total and a working SSLCommerz session. The checkout explains unavailable online payment and leaves cash on delivery available.
 - Some unresolved payment reviews still need follow-up. The release action is available only for eligible expired holds.
 
-Deployment and live provider checks are pending. For assignment submission, include the live site and both GitHub repository URLs. Provide the admin and store manager credentials privately.
+Check the live links before submission. Share credentials privately and keep them out of Git.

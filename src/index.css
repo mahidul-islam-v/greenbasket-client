@@ -1398,6 +1398,8 @@ body:has(.assistant-dialog[open]) { overflow: hidden; }
 .order-result-details p svg { display: inline-block; vertical-align: text-bottom; margin-right: 7px; }
 .order-result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .order-result-actions .button { min-height: 44px; white-space: normal; }
+.order-demo-controls { flex: 1 0 100%; min-inline-size: 0; padding: 0 0 6px; border: 0; }
+.order-demo-controls legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .checkout-payments { display: grid; gap: 8px; }
 .checkout-payment {
   display: flex; align-items: center; gap: 11px; min-height: 56px; padding: 9px 12px;

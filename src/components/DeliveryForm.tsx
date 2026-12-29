@@ -38,12 +38,13 @@ export function validateDelivery(values: Delivery, payment: PaymentChoice = 'cod
   return { delivery, errors };
 }
 
-export function DeliveryForm({ values, errors, disabled, change, payment }: {
+export function DeliveryForm({ values, errors, disabled, change, payment, demo = false }: {
   values: Delivery;
   errors: DeliveryErrors;
   disabled: boolean;
   change: (field: keyof Delivery, value: string) => void;
   payment: PaymentChoice;
+  demo?: boolean;
 }) {
   return (
     <fieldset className="checkout-card checkout-fields" disabled={disabled}>
@@ -63,7 +64,8 @@ export function DeliveryForm({ values, errors, disabled, change, payment }: {
         );
       })}
       {payment === 'sslcommerz' && <p className="checkout-field-wide checkout-field-note">
-        SSLCommerz uses this Bangladesh delivery address and sends the payment receipt to your account email.
+        {demo ? 'Enter a sample Bangladesh address for this demonstration.' :
+          'SSLCommerz uses this Bangladesh delivery address and sends the payment receipt to your account email.'}
       </p>}
     </fieldset>
   );
@@ -73,18 +75,28 @@ export const paymentOptions = {
   cod: { label: 'Cash on delivery', description: 'Pay when your groceries arrive.', icon: Banknote },
   sslcommerz: { label: 'Online payment', description: 'Pay online via SSLCommerz.', icon: CreditCard },
 };
+const simulatedOption = {
+  label: 'Simulated payment',
+  description: 'Try payment success, failure or cancellation. No money will be charged.',
+  icon: CreditCard,
+};
 
-export function PaymentChoices({ value, disabled, onlinePaymentAvailable = false, change }: {
+export function paymentOption(payment: PaymentChoice, demo: boolean) {
+  return demo && payment === 'sslcommerz' ? simulatedOption : paymentOptions[payment];
+}
+
+export function PaymentChoices({ value, disabled, onlinePaymentAvailable = false, change, demo = false }: {
   value: PaymentChoice;
   disabled: boolean;
   onlinePaymentAvailable?: boolean;
   change: (payment: PaymentChoice) => void;
+  demo?: boolean;
 }) {
   return (
     <fieldset className="checkout-card checkout-payments" disabled={disabled}>
       <legend>Payment method</legend>
       {(['cod', 'sslcommerz'] as const).map((key) => {
-        const { label, description, icon: Icon } = paymentOptions[key];
+        const { label, description, icon: Icon } = paymentOption(key, demo);
         const unavailable = key === 'sslcommerz' && !onlinePaymentAvailable;
         return (
           <label key={key} className="checkout-payment">
@@ -92,7 +104,8 @@ export function PaymentChoices({ value, disabled, onlinePaymentAvailable = false
               aria-describedby={unavailable ? 'online-payment-unavailable' : undefined} onChange={() => change(key)} />
             <Icon size={21} aria-hidden="true" />
             <span><strong>{label}</strong><small id={unavailable ? 'online-payment-unavailable' : undefined}>
-              {unavailable ? 'Online payment is unavailable for this order. You can choose cash on delivery.' : description}
+              {unavailable ? (demo ? 'Simulated payment is unavailable for this order. You can choose cash on delivery.' :
+                'Online payment is unavailable for this order. You can choose cash on delivery.') : description}
             </small></span>
           </label>
         );
