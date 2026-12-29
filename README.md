@@ -1,23 +1,33 @@
 # GreenBasket Client
 
-GreenBasket is a grocery marketplace and delivery app. Shoppers can find local products, place orders and track deliveries. Store managers run their assigned stores, and administrators oversee manager accounts and payment transactions.
+GreenBasket is a React grocery marketplace. Customers shop by store, compare prices and track deliveries. Store managers handle stock and orders, while administrators oversee managers and payments.
+
+[![GreenBasket homepage with fresh vegetables and a Shop Now button](docs/images/fresh-market.jpg)](https://greenbasket-client-sigma.vercel.app/)
 
 - [Live shop](https://greenbasket-client-sigma.vercel.app/shop) | [Dashboard](https://greenbasket-client-sigma.vercel.app/dashboard)
 - [API readiness](https://greenbasket-client-sigma.vercel.app/api/v1/ready) | [Render service](https://greenbasket-server-uhng.onrender.com)
 - [Client repository](https://github.com/mahidul-islam-v/greenbasket-client) | [Server repository](https://github.com/mahidul-islam-v/greenbasket-server)
 
-## Assignment demonstration
+## Try the storefront
 
-Use sample delivery details only. Orders and inventory changes persist in MongoDB. No money moves and no delivery is dispatched. The free server may take time to wake up.
+1. [Open the shop](https://greenbasket-client-sigma.vercel.app/shop?sort=price-asc) to compare unit prices, discounts and stock. The free API may take a minute to wake up.
+2. Select **Ask GreenBasket** and try “What can I make for breakfast with milk and fruit?” The assistant can suggest products from the catalogue even when Gemini is unavailable.
+3. Sign in as a customer, add an item and review the delivery fee. Choose cash on delivery or the SSLCommerz sandbox. Use fictional delivery details and never enter real payment information. Orders and stock changes persist.
 
-1. Register a customer, search for a product and add it to the basket. Check the store total, discount and delivery charge.
-2. Choose cash on delivery or try the payment simulator. Use a fresh order for each outcome. Success keeps the purchased quantity deducted. Failure and cancellation release the reservation.
-3. Sign in as the assigned manager to update stock and process demo orders. Check transactions and manager assignments as an administrator.
-4. Ask the grocery assistant for a budget shopping list. Demo replies use catalogue rules without calling Gemini.
+![Desktop shop with category, store, price and availability filters beside milk, broccoli and oats](docs/images/shop.jpg)
 
-Set **GREENBASKET_DEMO=true** on the server only for a dedicated assignment database. Verify that GET /api/v1/demo reports enabled. Vercel forwards /api/* to Render before applying the single-page app fallback. Keep the public client and authentication origin identical.
+### Shopping on a phone
 
-For normal operation use a separate database and unset the demo flag. Configure and verify providers separately. This demonstration does not validate SSLCommerz, Gemini, Google OAuth, password recovery or Cloudinary. Never use simulated transactions as proof of payment.
+| Compare prices | Plan a meal |
+| :---: | :---: |
+| <img src="docs/images/mobile-shop.jpg" width="320" alt="Mobile shop sorted by price with milk and broccoli available to add to the basket"> | <img src="docs/images/assistant.jpg" width="320" alt="Ask GreenBasket suggests a breakfast recipe and links to milk and rolled oats"> |
+
+<details>
+<summary>Running the optional simulator locally</summary>
+
+Use a dedicated test database and set `GREENBASKET_DEMO=true` on the server. Confirm that `GET /api/v1/demo` reports `enabled: true`. This replaces hosted checkout with simulated outcomes and Gemini with catalogue rules. Keep simulated transactions separate from real sales.
+
+</details>
 
 ## Features
 
