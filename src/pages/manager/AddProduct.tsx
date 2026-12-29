@@ -1,6 +1,7 @@
 
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
+import { toast } from 'sonner';
 import { ProductForm } from '../../components/ProductForm';
 import { inventoryRequest, jsonBody, storePath, type ManagerStore } from '../../lib/inventory';
 
@@ -15,7 +16,9 @@ export function AddProduct() {
       {store.categories.length ? (
         <ProductForm {...store} save={async (payload, signal) => {
           await inventoryRequest('/products', { method: 'POST', ...jsonBody(payload), signal });
-          if (!signal.aborted) navigate(storePath, { replace: true, state: { notice: payload.name + ' was added.' } });
+          if (signal.aborted) return;
+          toast.success(`${payload.name} was added.`);
+          navigate(storePath, { replace: true });
         }} />
       ) : <p className="manager-state" role="status">No product categories are available yet.</p>}
     </section>
